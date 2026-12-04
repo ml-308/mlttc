@@ -2,7 +2,8 @@
 import { requireUser } from '../_lib/auth-guard.js';
 import { json, jsonError } from '../_lib/response.js';
 import { enforceRateLimit, LIMITS } from '../ratelimit.js';
-import options from '../../lib/data/vehicle-options.json' with { type: 'json' };
+// Pages 的 esbuild 会打包 JSON，兼容不支持 import attributes 的版本。
+import options from '../../lib/data/vehicle-options.json';
 import {
     VEHICLE_FIELDS, MAX_IMPORT_ROWS, MAX_SEARCH_LENGTH, duplicateKeys,
     halfWidth, isVehicleId, isVin, validateVehicle,
