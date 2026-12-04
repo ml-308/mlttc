@@ -13,8 +13,8 @@
  * 纯校验，不访问 D1 / KV。
  */
 
-import { verifyToken, getCookie, clearAuthCookie } from '../auth';
-import { jsonError } from './response';
+import { verifyToken, getCookie, clearAuthCookie } from '../auth.js';
+import { jsonError } from './response.js';
 
 /**
  * 要求已登录用户（Cookie auth_token）

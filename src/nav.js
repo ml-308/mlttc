@@ -33,6 +33,12 @@ const NAV_SECTIONS = [
     ]
   },
   {
+    title: '车辆',
+    items: [
+      { label: '车辆信息', href: '/information.html' }
+    ]
+  },
+  {
     title: '其它',
     items: [
       { label: '个人主页', href: '/account.html' },
@@ -57,6 +63,7 @@ function isLoggedIn() {
 function currentPath() {
   const p = window.location.pathname.replace(/\\/g, '/');
   const seg = p.split('/').filter(Boolean).pop();
+  if (seg === 'information') return '/information.html'; // Pages 会把 .html 重定向到无后缀地址。
   return seg ? '/' + seg : '/index.html';
 }
 

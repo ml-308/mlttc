@@ -36,13 +36,12 @@ const DATA_URL = '/lib/data/changelog.json';
 let checking = false;
 
 /**
- * 把 '1.2.9' / 'v1.2' / '1.2.9-beta' 之类的版本号解析成数字三元组。
- * 取不到任何数字段时返回 null，交给调用方判定「不可比较」。
+ * 兼容 v1.2、1.7.0beta 和 1.7.0-beta，正式版排在同号 Beta 之后。
  */
 function parseVersion(value) {
-  const nums = String(value ?? '').match(/\d+/g);
-  if (!nums || nums.length === 0) return null;
-  return [0, 1, 2].map((i) => Number(nums[i] || 0));
+  const match = /^v?(\d+)(?:\.(\d+))?(?:\.(\d+))?(-?beta)?$/i.exec(String(value ?? '').trim());
+  if (!match) return null;
+  return [Number(match[1]), Number(match[2] || 0), Number(match[3] || 0), match[4] ? 0 : 1];
 }
 
 /**
@@ -54,7 +53,7 @@ function compareVersion(a, b) {
   const va = parseVersion(a);
   const vb = parseVersion(b);
   if (!va || !vb) return 0;
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < va.length; i++) {
     if (va[i] !== vb[i]) return va[i] - vb[i];
   }
   return 0;

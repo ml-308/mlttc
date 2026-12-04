@@ -4,7 +4,7 @@
 
 站点有「每次打开检查新版本」的能力：页面加载时（以及 iOS 从 bfcache 还原时的 `pageshow`）
 请求 `lib/data/changelog.json`（带 `?_=<时间戳>` 破缓存）读取其中的 `latestVersion`，
-与当前代码内置的 `APP_VERSION` 做**数字三元组比较**，只有部署版本更新时才弹「发现新版本」提示
+与当前代码内置的 `APP_VERSION` 比较版本号（同一版本的 Beta 早于正式版），只有部署版本更新时才弹「发现新版本」提示
 （同一个版本只提醒一次；点「立即更新」带 `_v` 参数强刷当前页）。
 
 **发版流程（四步，都不需要碰 Cloudflare KV）：**
@@ -62,6 +62,16 @@ node tools/icons/build.mjs
 
 预览拼图写到 `.workbuddy/icon-preview.png`（6×，全部尺寸）与
 `.workbuddy/icon-preview-small.png`（14×，16 / 24 / 32px），都不入库。
+
+## 车辆信息 D1
+
+车辆资料使用现有 D1 数据库 `mlttcd1`（Pages 绑定 `mlttcd`）。首次部署该功能前执行车辆表迁移，迁移只创建车辆表和索引，支持重复执行。
+
+```sh
+wrangler d1 execute mlttcd1 --remote --file migrations/information/0001_vehicle.sql
+```
+
+登录用户提交后进入待审核。主站管理员可以在车辆信息页的「审核车辆」中通过或驳回。公开搜索使用固定分页，不消耗 KV 写额度，可在 Cloudflare WAF 为 `/api/information-D1` 设置边缘查询限流。写入及审核使用现有 `mlttckv` 按账号限流。
 
 ## 请求频率限制（Rate limiting）
 
