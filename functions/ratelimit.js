@@ -181,6 +181,9 @@ export const LIMITS = {
   import: { name: 'timetable-import', max: 300, window: 600 },
   /** 删除时刻表 */
   remove: { name: 'remove', max: 20, window: 600 },
+  vehicleWrite: { name: 'vehicle-write', max: 10, window: 600 },
+  vehicleImport: { name: 'vehicle-import', max: 5, window: 600 },
+  vehicleReview: { name: 'vehicle-review', max: 60, window: 600 },
   /** 登录（防脚本撞库 / 请求过多） */
   login: { name: 'login', max: 10, window: 300 },
   /** 注册 */

@@ -1,3 +1,31 @@
+.vehicle-result h3 {
+    margin: 0 0 .75rem;
+    font-size: var(--text-title);
+    overflow-wrap: anywhere;
+}
+
+.vehicle-result dl {
+    display: grid;
+    grid-template-columns: minmax(5rem, auto) minmax(0, 1fr);
+    gap: .25rem .75rem;
+    margin: 0;
+}
+
+.vehicle-result dt {
+    color: var(--text-secondary);
+}
+
+.vehicle-result dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+#nextSearchBtn,
+#review-next {
+    margin-top: .75rem;
+}
+
 /* style/information.css
  * 车辆信息录入页（information.html）—— 复用 style/timetable.css 的页头、卡片、
  * 表单与按钮组骨架，这里只补 timetable.css 没有的少量控件：

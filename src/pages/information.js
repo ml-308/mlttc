@@ -1,33 +1,35 @@
 // src/pages/information.js
-/**
- * 车辆信息页（information.html）—— 仿 timetable 的三段式交互
- *
- *   1. 查询车辆信息：公司 / 关键词 / 车辆ID，提交后显示结果区（接口待接入）
- *   2. 添加车辆信息：单条车辆表单，所有字段均为选填（写入接口待接入）
- *   3. 批量导入：本地解析 CSV / XLSX，表头映射、逐行校验、分页预览
- *      （确认上传只提示导入接口待接入）
- *
- * 目前不请求任何车辆接口；接入时替换 handleSearch / handleSubmit /
- * handleImportConfirm 里的提示分支即可。
- *
- * 代码结构（自上而下）：
- *   顶部菜单与面板切换 → 通用小工具 → 表单值收集 → 输入校验 →
- *   板块一 查询 → 板块二 添加（含候选匹配） → 板块三 批量导入 →
- *   返回 / 离开提醒 → 初始化
- *
- * 页面结构约定：
- *   - 三个面板（#search-form / #add-form / #import-form）始终存在于 DOM 中，
- *     切换只做显隐、不销毁节点，因此来回切页时各面板的输入值会保留；
- *     需要清空时走 resetForm / resetImport。
- *   - 菜单按钮用 [data-menu] 标记目标面板，与 panels 的键名一一对应，
- *     新增面板时菜单、panels、?tab= 三处要同时补上。
- *   - 页面节点是「可缺省」的（$() 可能返回 null），所有 DOM 操作都先判空，
- *     这样同一份脚本可以兼容 information.html 的多个裁剪版本。
- */
+// 查询、单条录入、批量导入和管理员审核。
 // 全局轻提示：showMessage(文案, 是否作为错误提示, 选项)
 import { showMessage } from '/lib/ui/message.mjs';
 // 二次确认弹窗：返回被点击按钮的下标（从 1 开始计数）
 import { showConfirm } from '/lib/ui/popup.mjs';
+import { createGuard } from '/lib/ui/guard.mjs';
+import {
+    FIELD_LABELS, VEHICLE_FIELDS, REQUIRED_FIELDS, DATE_FIELDS, MAX_SEARCH_LENGTH, MAX_IMPORT_ROWS,
+    getPowertrainProfile, halfWidth, isUnknownValue, isVehicleId, isVin, isPlatePrefix, isPlateSuffix,
+    parseDateText, validateVehicle, vehicleFieldLimit,
+} from '/lib/vehicle-record.mjs';
+
+const API = '/api/information-D1';
+const searchGuard = createGuard();
+const addGuard = createGuard();
+const importGuard = createGuard();
+const reviewGuard = createGuard();
+
+async function vehicleRequest(params, method = 'GET', body, signal) {
+    const response = await fetch(API + (params ? '?' + params : ''), {
+        method, credentials: 'same-origin', signal,
+        ...(body && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+    });
+    const data = await response.json().catch(() => null);
+    if (!response.ok || !data) {
+        throw Object.assign(new Error(data?.message || '车辆服务暂不可用，请稍后重试'), {
+            index: data?.index, field: data?.field, status: response.status,
+        });
+    }
+    return data;
+}
 // 通用表格解析（CSV / XLSX → 二维数组），负责识别编码并上报给调用方
 import { parseTableFile } from '/lib/timetable-import.mjs';
 // 车辆导入专用规则
@@ -37,6 +39,7 @@ import {
     PREVIEW_LABELS,      // 预览表头文案，顺序必须与 renderImportPreview 拼的列一致
     findHeaderRowIndex,  // 在前若干行里定位表头（模板/导出文件前面常有说明行）
     validateRows,        // 表头之后逐行校验，返回 { records, errors }
+    isVehicleSheet,      // 多工作表 XLSX 只选包含车辆表头的工作表
     paginate,            // 按页大小切分 records，返回 { items, page, totalPages }
     formatPlate          // 把省/市/号牌片段拼成完整车牌用于展示
 } from '/lib/vehicle-import.mjs';
@@ -52,7 +55,8 @@ import { loadCityData } from '/lib/data/city-data.mjs';
 const $ = (id) => document.getElementById(id);
 
 // 导入预览每页行数：行数多时只渲染当前页，避免一次插入上百个 <tr>
-const IMPORT_PAGE_SIZE = 20;
+const IMPORT_PAGE_SIZE = 10;
+const MAX_IMPORT_FILE_BYTES = 2 * 1024 * 1024;
 
 /* ─── 顶部菜单与面板切换 ───────────────────────────────────── */
 
@@ -62,6 +66,7 @@ const panels = {
     search: $('search-form'),
     add: $('add-form'),
     import: $('import-form'),
+    review: $('review-form'),
 };
 
 /**
@@ -175,125 +180,21 @@ function cellText(value) {
     return escapeHtml(text === '' ? '—' : text);
 }
 
-/* ─── 表单值收集 ───────────────────────────────────────── */
-/**
- * 全页输入控件的实时值，键为控件的 name（没有 name 时退回 id）。
- * 只做记录、不操作 DOM：接入接口时直接读 formValues，不必再遍历表单。
- *
- * 文件框记录 File 对象（未选择时为 null），其余记录 value 字符串，
- * 复选框记录布尔值。
- */
-const formValues = Object.create(null);
-
-/** 控件在 formValues 中的键名 */
+/* ─── 表单值收集与输入校验 ──────────────────────────────── */
 function controlKey(el) {
     return el.name || el.id || '';
 }
 
-/** 读取控件当前值 */
-function readControlValue(el) {
-    if (el.type === 'checkbox') return el.checked;
-    if (el.type === 'file') return (el.files && el.files[0]) || null;
-    return el.value;
-}
-
-/** 记录单个控件的最新值 */
-function recordControl(el) {
-    if (!el) return;
-    const key = controlKey(el);
-    if (key) formValues[key] = readControlValue(el);
-}
-
-// 查询 / 添加 / 导入三个面板里的全部 input、select、textarea
 const trackedControls = [panels.search, panels.add, panels.import]
     .filter(Boolean)
     .flatMap((panel) => Array.from(panel.querySelectorAll('input, select, textarea')));
 
-// 逐元素监听 input：用户一改动就同步到 formValues
-trackedControls.forEach((el) => {
-    el.addEventListener('input', () => recordControl(el));
-});
-
-/**
- * 重新读取全部控件。
- * input 事件只覆盖用户输入，程序化改动（清空表单、切换车牌地区、
- * 重置文件框）不会触发它，这些地方显式调用本函数保持状态一致。
- */
-function refreshFormValues() {
-    trackedControls.forEach(recordControl);
-}
-
-refreshFormValues();
-
-/* ─── 单条记录 ────────────────────────────────────────── */
-/** 「信息未知」的几种写法：代号 UNKN，或用户直接打的同义词 */
-const UNKNOWN_WORDS = new Set(['unkn', 'unknown', 'unk', '未知', '不清楚', '不知道', '待补充', '待确认']);
-
-/**
- * 是否填的是「未知」代号。
- * @param {string} value 输入值
- * @returns {boolean}
- */
-function isUnknownValue(value) {
-    return UNKNOWN_WORDS.has(String(value ?? '').trim().toLowerCase());
-}
-
-/**
- * 车辆档案字段白名单（与 information.html 的 name 一一对应）。
- * formValues 里还混着查询条件与导入文件，取单条记录时必须按这份清单筛选。
- */
-const VEHICLE_FIELD_KEYS = [
-    'selfNo', 'company', 'branch', 'vehicleModel', 'operationStatus', 'fuelType',
-    'vin', 'factoryNo', 'vehicleType', 'plateRegion', 'platePrefix', 'plateSuffix',
-    'engine', 'motor', 'battery', 'transmission',
-    'axle', 'chassis', 'tire', 'suspension', 'step',
-    'airConditioner', 'door',
-    'factoryDate', 'onlineDate', 'scrapDate', 'remark',
-];
-
-/**
- * 把当前表单整理成「一条车辆记录」。
- *
- * 规范化规则：
- *   - 去掉首尾空格
- *   - 空串 / 未触碰过的字段 → null
- *   - 「未知」代号（UNKN、未知、待补充…）→ null（暂留空）
- *
- * @returns {Record<string, string|null>} 键为接口字段名，值为字符串或 null
- * @example
- * const record = collectVehicleRecord();
- * // { selfNo: 'A-01', company: '海口公交', fuelType: null, ... }
- */
 function collectVehicleRecord() {
-    const record = {};
-
-    VEHICLE_FIELD_KEYS.forEach((key) => {
-        const raw = formValues[key];
-        const text = typeof raw === 'string' ? raw.trim() : raw;
-
-        if (!text || isUnknownValue(text)) {
-            record[key] = null;
-            return;
-        }
-
-        // 日期统一成 YYYY-MM-DD（2024/5/1 → 2024-05-01）；解析不了就保留原样
-        record[key] = DATE_FIELDS.has(key) ? (parseDateText(text) ?? text) : text;
-    });
-
-    return record;
+    return Object.fromEntries(VEHICLE_FIELDS.map((field) => {
+        const control = formRoot?.querySelector('[name="' + field + '"]');
+        return [field, control && !control.disabled ? control.value : null];
+    }));
 }
-
-/* ─── 输入校验（仅判空，红 / 绿提示） ───────────────────────────── */
-/**
- * 每个可编辑控件按下面的顺序判断：
- *   空       → 输入框标红，提示行红字「请填写 xxx」
- *   未知代号 → 不标红不标绿，提示行黄字「代号 UNKN · 信息未知（暂留空）」
- *   格式不符 → 输入框标红，提示行红字说明具体要求（如 VIN 17 位）
- *   符合     → 输入框标绿，提示行绿字「"xxx" 符合格式要求」
- *
- * 格式规则见 FIELD_FORMATS；不在表里的字段只判空。
- * 不拦截提交，未交互过的控件保持中性。
- */
 
 /** 记录「用户真正输入/选择过」的控件；只有它们失焦时才判空 */
 const touchedControls = new WeakSet();
@@ -335,146 +236,7 @@ function controlLabel(el) {
     return text || el.name || el.id || '该字段';
 }
 
-/* ---------- 格式判断小工具 ---------- */
-/*
- * 全部用逐字符判断，不使用正则：
- * 规则改动时只需要改这些具名函数，读起来也是「长度 + 字符集」两件事。
- */
-
-/** 0–9 */
-function isDigitChar(ch) {
-    const code = ch.charCodeAt(0);
-    return code >= 48 && code <= 57;
-}
-
-/** A–Z（忽略大小写） */
-function isLetter(ch) {
-    const code = ch.charCodeAt(0);
-    const upper = code >= 97 && code <= 122 ? code - 32 : code;
-    return upper >= 65 && upper <= 90;
-}
-
-/** 整串都是数字 */
-function isAllDigits(text) {
-    if (!text) return false;
-    for (let i = 0; i < text.length; i += 1) {
-        if (!isDigitChar(text[i])) return false;
-    }
-    return true;
-}
-
-/** 恰好 n 位数字 */
-function isFixedDigits(text, n) {
-    return text.length === n && isAllDigits(text);
-}
-
-/** 整串都是字母或数字（车牌后缀用） */
-function isLetterOrDigits(text) {
-    if (!text) return false;
-    for (let i = 0; i < text.length; i += 1) {
-        if (!isDigitChar(text[i]) && !isLetter(text[i])) return false;
-    }
-    return true;
-}
-
 /* ---------- 字段格式规则 ---------- */
-/** 车牌首位的省级行政区简称（不含港澳台） */
-const PLATE_PROVINCES = '京津沪渝冀豫云辽黑湘皖鲁新苏浙赣鄂桂甘晋蒙陕吉闽贵粤青藏川宁琼';
-
-/** VIN 禁用字母：与数字 1 / 0 易混 */
-const VIN_EXCLUDED_LETTERS = ['I', 'O', 'Q'];
-
-/** 日期字段（失焦时会把 2024/5/1 补成 2024-05-01） */
-const DATE_FIELDS = new Set(['factoryDate', 'onlineDate', 'scrapDate']);
-
-/** 日期分隔符：`-` 与 `/` 都认 */
-function isDateSeparator(ch) {
-    return ch === '-' || ch === '/';
-}
-
-/** 首个日期分隔符的下标；没有分隔符时返回 -1 */
-function firstSeparatorIndex(text) {
-    for (let i = 0; i < text.length; i += 1) {
-        if (isDateSeparator(text[i])) return i;
-    }
-    return -1;
-}
-
-/** 按 `-` 或 `/` 把日期拆成若干段（空段保留，交给后面的数字判断挡掉） */
-function splitDateParts(text) {
-    const parts = [];
-    let current = '';
-
-    for (let i = 0; i < text.length; i += 1) {
-        const ch = text[i];
-        if (isDateSeparator(ch)) {
-            parts.push(current);
-            current = '';
-        } else {
-            current += ch;
-        }
-    }
-    parts.push(current);
-    return parts;
-}
-
-/** 日期文本半角化：全角数字 / ／ / － 转半角，便于统一解析与判断 */
-function toHalfWidthDate(value) {
-    const text = String(value ?? '');
-    let out = '';
-
-    for (let i = 0; i < text.length; i += 1) {
-        const ch = text[i];
-        const code = ch.charCodeAt(0);
-
-        if (code >= 0xFF10 && code <= 0xFF19) out += String.fromCharCode(code - 0xFEE0);
-        else if (ch === '／') out += '/';
-        else if (ch === '－') out += '-';
-        else out += ch;
-    }
-
-    return out.trim();
-}
-
-/**
- * 解析日期文本。
- * 支持 `-` 与 `/` 分隔、月/日不补零、两位年份、全角数字；
- * 返回规范化的 YYYY-MM-DD。
- *
- * @param {string} value 输入文本
- * @returns {string|null} 规范化日期；非法返回 null
- * @example
- * parseDateText('2024/5/1');  // '2024-05-01'
- * parseDateText('24/5/1');    // '2024-05-01'（两位年份按 20xx 识别）
- * parseDateText('2024-13-1'); // null
- */
-function parseDateText(value) {
-    const parts = splitDateParts(toHalfWidthDate(value));
-    if (parts.length !== 3) return null;
-
-    const [yearText, monthText, dayText] = parts;
-    const yearOk = isAllDigits(yearText) && (yearText.length === 4 || yearText.length === 2);
-    if (!yearOk || !isAllDigits(monthText) || !isAllDigits(dayText)) return null;
-    if (monthText.length > 2 || dayText.length > 2) return null;
-
-    // 两位年份统一按 20xx 解释（24 → 2024）
-    const year = yearText.length === 2 ? 2000 + Number(yearText) : Number(yearText);
-    const month = Number(monthText);
-    const day = Number(dayText);
-    if (month < 1 || month > 12 || day < 1) return null;
-
-    // 用 Date 回算一次，挡掉 2 月 30 日、非闰年 2 月 29 日这类
-    const date = new Date(year, month - 1, day);
-    if (date.getFullYear() !== year
-        || date.getMonth() !== month - 1
-        || date.getDate() !== day) {
-        return null;
-    }
-
-    const pad = (num) => String(num).padStart(2, '0');
-    return `${year}-${pad(month)}-${pad(day)}`;
-}
-
 /**
  * 日期字段失焦时规范化输入（2024/5/1 → 2024-05-01）。
  * 规范化后派发 input 事件，让表单值收集与校验同步；
@@ -484,17 +246,17 @@ function parseDateText(value) {
  * @returns {boolean} 是否发生了改写
  */
 function normalizeDateField(el) {
-    if (!DATE_FIELDS.has(controlKey(el))) return false;
+    if (!DATE_FIELDS.includes(controlKey(el))) return false;
 
-    const raw = toHalfWidthDate(el.value);
+    const raw = halfWidth(el.value).trim();
     const normalized = parseDateText(raw);
-    if (!normalized || normalized === raw) return false;
+    if (!normalized || normalized === el.value) return false;
 
     el.value = normalized;
     el.dispatchEvent(new Event('input', { bubbles: true }));
 
     // 两位年份（24/5/1）被补成 20xx 时，在这一条输入框下方说明一次
-    if (firstSeparatorIndex(raw) === 2) {
+    if (/^\d{2}[-/]/.test(raw)) {
         const hint = controlHint(el);
         if (hint) {
             hint.textContent = `“${normalized}” 符合格式要求（年份 ${raw.slice(0, 2)} 已识别为 ${normalized.slice(0, 4)}）`;
@@ -515,46 +277,18 @@ const DATE_FORMAT = {
     message: '日期格式应为 YYYY-MM-DD 或 YYYY/MM/DD（例：2024-05-01，年份可简写为 24）',
 };
 
-/** VIN：17 位字母或数字，排除 I / O / Q */
-function isVin(value) {
-    if (value.length !== 17) return false;
-
-    for (let i = 0; i < value.length; i += 1) {
-        const ch = value[i];
-        if (isDigitChar(ch)) continue;
-        if (!isLetter(ch)) return false;
-        if (VIN_EXCLUDED_LETTERS.includes(ch.toUpperCase())) return false;
-    }
-    return true;
-}
-
-/** 车牌号前缀：省份简称 + 1 位字母（中国香港不做限制） */
-function isPlatePrefix(value) {
-    if (isHongKongRegion()) return true;
-    if (value.length !== 2) return false;
-    if (!PLATE_PROVINCES.includes(value[0])) return false;
-    return isLetter(value[1]);
-}
-
-/** 车牌号后缀：5–6 位字母或数字（中国香港不做限制） */
-function isPlateSuffix(value) {
-    if (isHongKongRegion()) return true;
-    if (value.length < 5 || value.length > 6) return false;
-    return isLetterOrDigits(value);
-}
-
 /**
  * 字段格式规则，键为控件的 name / id。
  * 不在表里的字段只判空，不校验格式。
  */
 const FIELD_FORMATS = {
     vin: { test: isVin, message: 'VIN 应为 17 位字母或数字（不含 I/O/Q）' },
-    platePrefix: { test: isPlatePrefix, message: '格式应为「省份简称 + 字母」，例：琼A' },
-    plateSuffix: { test: isPlateSuffix, message: '格式应为 5–6 位字母或数字' },
+    platePrefix: { test: (value) => isHongKongRegion() || isPlatePrefix(value) || (isPlatePrefix(value.slice(0, 2)) && isPlateSuffix(value.slice(2))), message: '格式应为「省份简称 + 字母」，例：琼A' },
+    plateSuffix: { test: (value) => isHongKongRegion() || isPlateSuffix(value), message: '格式应为 5–6 位字母或数字' },
     factoryDate: DATE_FORMAT,
     onlineDate: DATE_FORMAT,
     scrapDate: DATE_FORMAT,
-    searchId: { test: (value) => isFixedDigits(value, 12), message: '车辆ID应为 12 位数字' },
+    searchId: { test: isVehicleId, message: '车辆ID应为 12 位数字' },
 };
 
 /** 把控件恢复成「未判断」的中性态（清空表单、切换面板后使用） */
@@ -562,6 +296,7 @@ function clearControlState(el) {
     if (!el) return;
     touchedControls.delete(el);
     el.classList.remove('is-invalid', 'is-valid');
+    el.removeAttribute('aria-invalid');
     const hint = el.id ? document.getElementById(el.id + '-hint') : null;
     if (!hint) return;
     hint.classList.remove('lp-invalid', 'lp-valid', 'lp-warning');
@@ -580,28 +315,36 @@ function validateControl(el) {
 
     const value = (el.value || '').trim();
     const filled = value.length > 0;
-    const unknown = filled && isUnknownValue(value);
+    const field = controlKey(el);
+    const required = REQUIRED_FIELDS.includes(field);
+    const unknown = field !== 'searchId' && filled && isUnknownValue(value);
     const label = controlLabel(el);
     const hint = controlHint(el);
     const rule = FIELD_FORMATS[controlKey(el)];
     // 空值与「未知」代号不参与格式判断
     const formatOk = !rule || !filled || unknown || rule.test(value);
-    const invalid = !filled || (!unknown && !formatOk);
+    const tooLong = VEHICLE_FIELDS.includes(field) && value.length > vehicleFieldLimit(field);
+    const invalid = tooLong || (required && (!filled || unknown)) || !formatOk;
+    el.setAttribute('aria-invalid', String(invalid));
 
     el.classList.toggle('is-invalid', invalid);
-    el.classList.toggle('is-valid', filled && !unknown && formatOk);
+    el.classList.toggle('is-valid', filled && !unknown && !invalid);
     // 悬浮输入框也能看到代号含义（提示行之外的补充）
     el.title = unknown ? `代号 ${UNKNOWN_CODE}：信息未知（暂留空）` : '';
 
     if (hint) {
         hint.classList.toggle('lp-invalid', invalid);
-        hint.classList.toggle('lp-valid', filled && !unknown && formatOk);
+        hint.classList.toggle('lp-valid', filled && !unknown && !invalid);
         hint.classList.toggle('lp-warning', unknown);
 
-        if (unknown) {
+        if (tooLong) {
+            hint.textContent = label + '最多 ' + vehicleFieldLimit(field) + ' 字';
+        } else if (required && (!filled || unknown)) {
+            hint.textContent = '请填写' + label;
+        } else if (unknown) {
             hint.textContent = `代号 ${UNKNOWN_CODE} · 信息未知（暂留空）`;
         } else if (!filled) {
-            hint.textContent = '请填写' + label;
+            hint.textContent = '';
         } else if (!formatOk) {
             hint.textContent = rule.message;
         } else {
@@ -650,125 +393,116 @@ function resetValidation(root) {
 }
 
 
-/* ═══════════════════════════════════════════════════════════════════════════
- * 板块一 · 查询车辆信息
- *
- * 入口：#search-form 面板；对应菜单 data-menu="search"，也可用 ?tab=search 打开。
- * 现状：不请求接口，只校验入参后渲染一张占位结果卡片。
- * 接入：替换 handleSearch 里构造占位卡片的分支，按接口返回的 records 渲染结果。
- * ═══════════════════════════════════════════════════════════════════════════ */
-
-// 「查询」面板的输入项与结果区
-const searchCompanyInput = $('search-company');
-const searchKeywordInput = $('search-keyword');
-const searchIdInput = $('search-id');
-const searchResult = $('search-result');
+/* ─── 查询车辆信息 ──────────────────────────────────────── */
+const searchInputs = ['search-company', 'search-keyword', 'search-id'].map($);
 const resultCount = $('result-count');
 const resultList = $('result-list');
+const nextSearch = $('nextSearchBtn');
+let searchController;
+let searchQuery;
+let searchNext;
 
-/**
- * 收起结果区，并复位计数与三个查询条件的校验态。
- *
- * @example
- * clearSearchResult(); // 点击「清空」后收起上一次的查询结果
- */
+function vehicleCard(record, fields) {
+    const card = document.createElement('article');
+    card.className = 'result-card vehicle-result';
+    const title = document.createElement('h3');
+    title.textContent = record.model;
+    const lines = document.createElement('dl');
+    for (const [label, value] of [['车辆 ID', record.id], ...fields]) {
+        if (!value) continue;
+        const key = document.createElement('dt');
+        const text = document.createElement('dd');
+        key.textContent = label;
+        text.textContent = value;
+        lines.append(key, text);
+    }
+    card.append(title, lines);
+    return card;
+}
+
 function clearSearchResult() {
-    setHidden(searchResult, true);
+    searchController?.abort();
+    searchQuery = null;
+    searchNext = null;
+    setHidden($('search-result'), true);
+    setHidden(nextSearch, true);
     resultList.replaceChildren();
-    resultCount.textContent = '共 0 条结果';
+    resultCount.textContent = '';
     resetValidation(panels.search);
 }
 
-/**
- * 执行查询。
- *
- * 目前不发真实请求：只在前端校验入参，然后渲染一张「接口待接入」的占位卡片，
- * 顺便说明将来接口会接收哪些条件、返回什么。接入后把占位卡片
- * 替换成按 records 渲染的结果行即可。
- *
- * @example
- * // 点击按钮或输入框回车时触发
- * $('submitSearchBtn').addEventListener('click', handleSearch);
- */
-function handleSearch() {
-    const company = searchCompanyInput.value.trim();
-    const keyword = searchKeywordInput.value.trim();
-    const id = searchIdInput.value.trim();
-
-    // 车辆ID 固定 12 位数字：格式不对直接止步，避免把脏条件发给后端
-    if (id && !isFixedDigits(id, 12)) {
-        searchIdInput.classList.remove('is-valid');
-        searchIdInput.classList.add('is-invalid');
-        const hint = controlHint(searchIdInput);
-        if (hint) {
-            hint.classList.remove('lp-valid');
-            hint.classList.add('lp-invalid');
-            hint.textContent = '车辆ID应为 12 位数字';
+function handleSearch(more = false) {
+    if (searchGuard.busy) return;
+    let params;
+    if (more) {
+        if (!searchQuery || !searchNext) return;
+        params = new URLSearchParams(searchQuery);
+        params.set('after', searchNext);
+    } else {
+        const [company, keyword, id] = searchInputs.map((input) => input.value.trim());
+        if (id && !isVehicleId(id)) {
+            validateControl(searchInputs[2]);
+            searchInputs[2].focus();
+            return;
         }
-        showMessage('车辆ID应为12位数字', true);
-        searchIdInput.focus();
-        return;
-    }
-    // 格式通过后把 ID 的中性态还回去（不保留上一次的红框/红字）
-    clearControlState(searchIdInput);
-
-    // 三个条件全空时无从查询，聚焦第一个输入框引导用户填写
-    if (!company && !keyword && !id) {
-        showMessage('请输入至少一个查询条件', true);
-        searchCompanyInput.focus();
-        return;
-    }
-
-    // 占位结果卡片：用 DOM API 构造而非 innerHTML，后续替换成真实结果行时改动更小
-    const box = document.createElement('div');
-    box.className = 'result-card info';
-    const title = document.createElement('p');
-    const strong = document.createElement('strong');
-    strong.textContent = '查询接口待接入';
-    title.appendChild(strong);
-    const desc = document.createElement('p');
-    desc.textContent = '接入后将按公司、关键词（自编号 / 车牌号 / VIN）和车辆ID返回车辆记录。';
-    box.append(title, desc);
-
-    resultCount.textContent = '共 0 条结果';
-    resultList.replaceChildren(box);
-    setHidden(searchResult, false);
-    searchResult.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    showMessage('查询接口待接入', false, { type: 'info' });
-}
-
-if ($('submitSearchBtn')) $('submitSearchBtn').addEventListener('click', handleSearch);
-if ($('clearSearchBtn')) {
-    $('clearSearchBtn').addEventListener('click', () => {
-        searchCompanyInput.value = '';
-        searchKeywordInput.value = '';
-        searchIdInput.value = '';
+        if (!company && !keyword && !id) {
+            showMessage('请输入至少一个查询条件', true);
+            searchInputs[0].focus();
+            return;
+        }
+        if (!id && keyword && [...halfWidth(keyword)].length < 2) {
+            showMessage('关键词至少需要 2 个字符', true);
+            searchInputs[1].focus();
+            return;
+        }
+        if ([company, keyword].some((term) => term.length > MAX_SEARCH_LENGTH)) {
+            showMessage('查询条件超过长度限制', true);
+            return;
+        }
         clearSearchResult();
-    });
-}
-// 三个输入框都支持回车提交，行为与点击「查询」按钮一致；
-// preventDefault 避免浏览器把回车当成隐式表单提交导致整页刷新
-[searchCompanyInput, searchKeywordInput, searchIdInput].forEach((input) => {
-    if (!input) return;
-    input.addEventListener('keydown', (event) => {
-        if (event.key === 'Enter') {
-            event.preventDefault();
-            handleSearch();
+        params = new URLSearchParams(Object.entries({ company, keyword, id }).filter(([, value]) => value));
+        searchQuery = params.toString();
+        resultCount.textContent = '正在查询…';
+        setHidden($('search-result'), false);
+    }
+    const controller = new AbortController();
+    searchController = controller;
+    void searchGuard.run(async () => {
+        try {
+            const data = await vehicleRequest(params, 'GET', null, controller.signal);
+            if (controller.signal.aborted) return;
+            const fields = ['company', 'branch', 'selfNo', 'operationStatus', 'fuelType', 'vehicleType'];
+            const cards = data.items.map((record) => vehicleCard(record, [
+                ...fields.map((field) => [FIELD_LABELS[field], record[field]]), ['车牌号', record.plate],
+            ]));
+            resultList.append(...cards);
+            searchNext = data.next;
+            setHidden(nextSearch, !searchNext);
+            resultCount.textContent = resultList.children.length
+                ? '已显示 ' + resultList.children.length + ' 条结果'
+                : '没有找到符合条件的车辆';
+        } catch (error) {
+            if (controller.signal.aborted) return;
+            if (more) showMessage(error.message, true);
+            else resultCount.textContent = error.message;
         }
-    });
+    }, more ? nextSearch : $('submitSearchBtn'));
+}
+
+$('submitSearchBtn')?.addEventListener('click', () => handleSearch());
+nextSearch?.addEventListener('click', () => handleSearch(true));
+$('clearSearchBtn')?.addEventListener('click', () => {
+    searchInputs.forEach((input) => { input.value = ''; });
+    clearSearchResult();
 });
+searchInputs.forEach((input) => input?.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && !event.isComposing) {
+        event.preventDefault();
+        handleSearch();
+    }
+}));
 
-
-/* ═══════════════════════════════════════════════════════════════════════════
- * 板块二 · 添加车辆信息
- *
- * 入口：#add-form 面板；对应菜单 data-menu="add"，也可用 ?tab=add 打开，
- *       或带 #字段id 的链接直接定位到本面板内的某个分区。
- * 现状：所有字段均为选填，不做任何校验，提交后仅提示「写入接口待接入」。
- * 接入：在 handleSubmit 里直接发起写入请求，并按响应调用 showAddResult。
- * 内部顺序：DOM 引用 → 操作按钮 → 公司/分公司联动 → 车牌地区 → 候选匹配 → 清空 / 提交。
- * ═══════════════════════════════════════════════════════════════════════════ */
-
+/* ─── 添加车辆信息 ──────────────────────────────────────── */
 // 「添加」面板的固定节点：表单根、公司 → 分公司联动、车牌地区。
 // 统一在启动时取一次，回调里不再重复查询 DOM，缺失的节点也能更早暴露为 null。
 const formRoot = $('vehicle-form');
@@ -788,7 +522,7 @@ const addResult = $('add-result');
  * @param {string} message 文案
  * @param {'info'|'success'|'error'} type 样式类型，默认 info
  * @example
- * showAddResult('写入接口待接入：接入接口后即可保存车辆信息。', 'info');
+ * showAddResult('已提交审核', 'success');
  */
 function showAddResult(message, type = 'info') {
     if (!addResult) return;
@@ -798,25 +532,39 @@ function showAddResult(message, type = 'info') {
     setHidden(addResult, false);
 }
 
-/**
- * 提交「添加」表单。
- *
- * 所有字段均为选填，这里不做任何校验；先把表单整理成一条车辆记录，
- * 再给出占位提示。接入后端时把 record 直接提交即可。
- *
- * @example
- * submitAddBtn.addEventListener('click', handleSubmit);
- */
 function handleSubmit() {
+    if (addGuard.busy) return;
+    const snapshot = collectVehicleRecord();
+    const { record, errors } = validateVehicle(snapshot, powertrainConfig);
+    if (errors.length) {
+        const { field, message } = errors[0];
+        const control = formRoot?.querySelector('[name="' + field + '"]');
+        if (control && control.type !== 'hidden') {
+            const hint = controlHint(control);
+            if (hint) {
+                hint.classList.remove('lp-valid', 'lp-warning');
+                hint.classList.add('lp-invalid');
+                hint.textContent = message;
+            }
+            control.classList.remove('is-valid');
+            control.classList.add('is-invalid');
+            control.setAttribute('aria-invalid', 'true');
+            control.focus();
+        }
+        showAddResult(message, 'error');
+        showMessage(message, true);
+        return;
+    }
     setHidden(addResult, true);
-
-    // 单条记录：只取车辆字段，UNKN 与空值统一转成 null
-    const record = collectVehicleRecord();
-    const filled = Object.values(record).filter((value) => value !== null).length;
-
-    // 写入接口尚未接入：表单内容不做校验，直接给出占位提示
-    showAddResult(`写入接口待接入：已整理 ${filled} 个字段，接入接口后即可保存车辆信息。`, 'info');
-    showMessage('写入接口待接入', false, { type: 'info' });
+    void addGuard.run(async () => {
+        try {
+            const { ids } = await vehicleRequest(null, 'POST', { items: [record] });
+            if (JSON.stringify(snapshot) === JSON.stringify(collectVehicleRecord())) resetForm(false);
+            showAddResult('已提交审核，车辆 ID 为 ' + ids[0] + '。审核通过后可查询。', 'success');
+        } catch (error) {
+            showAddResult(error.message, 'error');
+        }
+    }, submitAddBtn);
 }
 
 /* ─── 公司 → 分公司/车队 ─────────────────────────────────── */
@@ -856,7 +604,7 @@ regionTabs.forEach((tab) => {
         regionTabs.forEach((item) => item.classList.toggle('is-active', item === tab));
         if (plateRegion) plateRegion.value = tab.dataset.region || 'mainland';
         // 隐藏字段不会触发 input，切换后手动同步一次
-        refreshFormValues();
+
     });
 });
 
@@ -972,25 +720,6 @@ async function initPickers() {
  */
 
 /**
- * 燃料文本 → 档案键（不在映射表里返回空串）。
- * @example
- * fuelProfileKey('纯电动'); // 'ev'
- */
-function fuelProfileKey(text) {
-    const byFuel = (powertrainConfig && powertrainConfig.byFuel) || {};
-    return byFuel[String(text ?? '').trim()] || '';
-}
-
-/**
- * 档案键 → 档案；未知键退回 any（等于不限制）。
- * @param {string} key 档案键，如 'ev'
- */
-function powertrainProfile(key) {
-    const profiles = (powertrainConfig && powertrainConfig.profiles) || {};
-    return profiles[key] || profiles.any || null;
-}
-
-/**
  * 按 drive 过滤候选：条目没写 drive 视为通用，UNKN 因此始终保留。
  * @param {Array} items 候选
  * @param {string} drive 'ev' / 'ice' / 'both' / 'all'
@@ -1027,7 +756,7 @@ function setPowertrainField(id, options) {
         else input.value = '';
         // 清掉校验色，并把控件移出「已触碰」，恢复适用后不会一上来就标红
         clearControlState(input);
-        recordControl(input);
+
     }
 
     setDisabled(input, disabled);
@@ -1058,11 +787,7 @@ function applyPowertrainProfile() {
     const fuelText = fuelInput ? String(fuelInput.value || '').trim() : '';
     // 空值与「未知」代号都当作不限制：不知道该填什么时，四个字段都留着
     const unknown = !fuelText || isUnknownValue(fuelText);
-    const key = unknown ? 'any' : fuelProfileKey(fuelText);
-    // 还在打字（不是完整候选值）时先不动，等失焦确认后再联动
-    if (!unknown && !key) return;
-
-    const profile = powertrainProfile(key);
+    const profile = getPowertrainProfile(powertrainConfig, unknown ? null : fuelText);
     if (!profile) return;
 
     const allowed = profile.fields.length > 0 ? profile.fields : POWERTRAIN_IDS;
@@ -1239,7 +964,7 @@ if (sectionNav && sectionEntries.length) {
  * @example
  * resetForm(); // 由 handleReset 在用户确认清空后调用
  */
-function resetForm() {
+function resetForm(notify = true) {
     if (!formRoot) return;
 
     // 隐藏字段（如 plate-region）由下面的专门逻辑重置，这里跳过
@@ -1263,14 +988,13 @@ function resetForm() {
     pickers.forEach((picker) => picker.reset());
 
     syncBranchInput();
-    // 清空是程序化改动，不触发 input，重新采集一次
-    refreshFormValues();
+
     // 校验结果一并复位，避免清空后还留着绿色的「符合格式要求」
     resetValidation(formRoot);
     // 燃料类型已清空 → 动力系统全部字段恢复可用
     applyPowertrainProfile();
     setHidden(addResult, true);
-    showMessage('已清空表单', false, { type: 'info' });
+    if (notify) showMessage('已清空表单', false, { type: 'info' });
 }
 
 /**
@@ -1280,6 +1004,7 @@ function resetForm() {
  * resetAddBtn.addEventListener('click', handleReset);
  */
 async function handleReset() {
+    if (addGuard.busy) return;
     if (isFormDirty()) {
         const choice = await showConfirm({
             text: '确定清空已填写的内容吗？此操作不可撤销。',
@@ -1300,9 +1025,7 @@ if (resetAddBtn) resetAddBtn.addEventListener('click', handleReset);
  * 板块三 · 批量导入
  *
  * 入口：#import-form 面板；对应菜单 data-menu="import"，也可用 ?tab=import 打开。
- * 现状：全部在浏览器本地完成——解析 CSV/XLSX → 定位表头 → 逐行校验 →
- *       分页预览；点「确认导入」只提示接口待接入。
- * 接入：替换「确认导入」按钮回调里的提示分支，提交 importState 中的合法行。
+ * 文件先在浏览器解析和预览，再提交通过校验的记录。
  * 内部顺序：状态与提示 → 渲染（统计 / 问题 / 预览 / 分页 / 按钮）→ 解析入口 →
  *           文件选择 / 拖拽 / 模板下载 / 确认 / 清空。
  * ═══════════════════════════════════════════════════════════════════════════ */
@@ -1329,6 +1052,7 @@ const importEls = {
  * 只在 handleImportFile / 分页 / 清空时改写；渲染函数一律从「状态」读数，
  * 保证「状态 → 视图」单向流动，便于定位问题。
  */
+let importGeneration = 0;
 const importState = {
     fileName: '',   // 当前文件名，仅用于统计行展示
     encoding: '',   // parseTableFile 识别出的编码，展示用
@@ -1375,6 +1099,7 @@ function setImportNotice(message, kind = 'warning') {
  * resetImport(); // 换文件前、或点击「清空」时调用
  */
 function resetImport() {
+    importGeneration += 1;
     importState.fileName = '';
     importState.encoding = '';
     importState.records = [];
@@ -1405,8 +1130,7 @@ function resetImport() {
         importEls.result.textContent = '';
     }
     setDisabled(importEls.confirm, true);
-    // 文件框被清空不会触发 input，重新采集一次
-    refreshFormValues();
+
 }
 
 /**
@@ -1603,9 +1327,14 @@ function renderImportAll() {
  * });
  */
 async function handleImportFile(file) {
-    if (!file) return;
+    if (!file || importGuard.busy) return;
 
     resetImport();
+    if (file.size > MAX_IMPORT_FILE_BYTES) {
+        setImportNotice('请选择不超过 2 MB 的文件', 'error');
+        return;
+    }
+    const generation = importGeneration;
     importState.fileName = file.name || '未命名文件';
     // 解析可能是异步的，先给个占位反馈，避免用户以为没响应
     if (importEls.stat) {
@@ -1617,7 +1346,10 @@ async function handleImportFile(file) {
     try {
         const rows = await parseTableFile(file, {
             onEncoding: (value) => { encoding = value || ''; },
+            isUsableSheet: isVehicleSheet,
         });
+
+        if (generation !== importGeneration) return;
 
         // 空文件一般是选错了文件，直接报错，不展示空表格
         if (!Array.isArray(rows) || rows.length === 0) {
@@ -1635,7 +1367,9 @@ async function handleImportFile(file) {
         }
 
         // 校验结果分两部分：records 含全部行（保留 valid 标记），errors 含表头与行级问题
-        const result = validateRows(rows, headerIndex);
+        const data = await loadVehicleData();
+        if (generation !== importGeneration) return;
+        const result = validateRows(rows, headerIndex, data.powertrain);
         importState.encoding = encoding;
         importState.records = result.records;
         importState.errors = result.errors;
@@ -1650,6 +1384,7 @@ async function handleImportFile(file) {
             setImportNotice('只有表头，没有数据行。', 'warning');
         }
     } catch (err) {
+        if (generation !== importGeneration) return;
         // 解析异常（格式不支持、加密 xlsx 等）统一收敛成一条错误提示
         importState.records = [];
         importState.errors = [];
@@ -1658,8 +1393,8 @@ async function handleImportFile(file) {
         if (importEls.stat) setHidden(importEls.stat, true);
     } finally {
         // 清空 input.value，保证再次选择同一个文件时仍会触发 change
-        if (importEls.file) importEls.file.value = '';
-        refreshFormValues();
+        if (generation === importGeneration && importEls.file) importEls.file.value = '';
+
     }
 }
 
@@ -1712,30 +1447,36 @@ if (importEls.template) {
     });
 }
 
-// 确认导入：当前只提示接口待接入；接入后在这里换成真实上传请求
-if (importEls.confirm) {
-    importEls.confirm.addEventListener('click', () => {
-        // 双保险：按钮已禁用但事件仍可能被触发时不做事
-        if (importEls.confirm.hasAttribute('disabled')) return;
-        // 只统计合法行，提示里给出真正会被写入的行数
-        const valid = importState.records.filter((record) => record.valid);
-        if (valid.length === 0) return;
-
-        if (importEls.result) {
-            importEls.result.classList.remove('hidden', 'success', 'error', 'info');
-            importEls.result.classList.add('info');
-            importEls.result.textContent =
-                `批量导入接口待接入：${valid.length} 行已通过本地校验，接入接口后即可写入。`;
-            setHidden(importEls.result, false);
-            importEls.result.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        }
-        showMessage('批量导入接口待接入', false, { type: 'info' });
-    });
+function showImportResult(message, kind) {
+    if (!importEls.result) return;
+    importEls.result.classList.remove('success', 'error', 'info');
+    importEls.result.classList.add(kind);
+    importEls.result.textContent = message;
+    setHidden(importEls.result, false);
 }
+
+importEls.confirm?.addEventListener('click', () => {
+    if (importGuard.busy || importEls.confirm.hasAttribute('disabled') || importState.errors.length) return;
+    const rows = importState.records;
+    if (!rows.length || rows.length > MAX_IMPORT_ROWS) return;
+    const items = rows.map(({ row, valid, ...record }) => record);
+    void importGuard.run(async () => {
+        setHidden(importEls.result, true);
+        try {
+            const { ids } = await vehicleRequest(null, 'POST', { items });
+            resetImport();
+            showImportResult('已提交 ' + ids.length + ' 条车辆记录，审核通过后可查询。车辆 ID：' + ids.join('、'), 'success');
+        } catch (error) {
+            const row = rows[error.index]?.row;
+            showImportResult((row ? '第 ' + row + ' 行：' : '') + error.message, 'error');
+        }
+    }, importEls.confirm).finally(updateImportConfirm);
+});
 
 // 清空导入面板；重置后提示一次，让用户确认操作已生效
 if (importEls.clear) {
     importEls.clear.addEventListener('click', () => {
+        if (importGuard.busy) return;
         resetImport();
         showMessage('已清空导入面板', false, { type: 'info' });
     });
@@ -1797,6 +1538,92 @@ window.addEventListener('beforeunload', (event) => {
     event.returnValue = '';
 });
 
+/* ─── 管理员审核 ──────────────────────────────────────── */
+const reviewTab = $('review-btn');
+const reviewList = $('review-list');
+const reviewStatus = $('review-status');
+const reviewNextButton = $('review-next');
+let reviewCursor;
+let reviewAccessCheck = 0;
+
+async function syncReviewAccess() {
+    const check = ++reviewAccessCheck;
+    setHidden(reviewTab, true);
+    reviewList.replaceChildren();
+    setHidden(reviewNextButton, true);
+    if (!panels.review.hidden) switchPanel('search');
+    if (!/(?:^|;\s*)user_name=/.test(document.cookie)) return;
+    try {
+        const response = await fetch('/api/profile', { credentials: 'same-origin', cache: 'no-store' });
+        if (!response.ok) return;
+        const { role } = await response.json();
+        if (check === reviewAccessCheck && role === 'admin') setHidden(reviewTab, false);
+    } catch {
+        // 读取登录状态失败时保留普通页面。
+    }
+}
+
+function reviewCard(record, check) {
+    const card = vehicleCard(record, VEHICLE_FIELDS.filter((field) => field !== 'model')
+        .map((field) => [FIELD_LABELS[field], record[field]]));
+    const actions = document.createElement('div');
+    actions.className = 'btn-group';
+    for (const [decision, label] of [['approve', '通过并发布'], ['reject', '驳回']]) {
+        const button = document.createElement('hcw-button');
+        if (decision === 'approve') button.setAttribute('primary', '');
+        button.textContent = label;
+        button.addEventListener('click', () => {
+            if (reviewGuard.busy) return;
+            void reviewGuard.run(async () => {
+                const choice = await showConfirm({ text: '确定' + label + '车辆 ' + record.id + '？', buttons: [label, '取消'] });
+                if (choice !== 1 || check !== reviewAccessCheck) return;
+                try {
+                    await vehicleRequest(null, 'PATCH', { id: record.id, decision });
+                    if (check !== reviewAccessCheck) return;
+                    card.remove();
+                    reviewStatus.textContent = reviewList.children.length || reviewCursor ? '审核已保存' : '没有待审核记录';
+                } catch (error) {
+                    if (check === reviewAccessCheck) showMessage(error.message, true);
+                }
+            }, button);
+        });
+        actions.append(button);
+    }
+    card.append(actions);
+    return card;
+}
+
+function loadReview(more = false) {
+    if (reviewGuard.busy || (more && !reviewCursor)) return;
+    const check = reviewAccessCheck;
+    const params = new URLSearchParams({ scope: 'pending' });
+    if (more) params.set('after', reviewCursor);
+    else {
+        reviewCursor = null;
+        reviewList.replaceChildren();
+        setHidden(reviewNextButton, true);
+    }
+    void reviewGuard.run(async () => {
+        reviewStatus.textContent = '正在读取待审核记录…';
+        try {
+            const { items, next } = await vehicleRequest(params);
+            if (check !== reviewAccessCheck) return;
+            reviewList.append(...items.map((record) => reviewCard(record, check)));
+            reviewCursor = next;
+            setHidden(reviewNextButton, !next);
+            reviewStatus.textContent = reviewList.children.length ? '已显示 ' + reviewList.children.length + ' 条待审核记录' : '没有待审核记录';
+        } catch (error) {
+            if (check === reviewAccessCheck) reviewStatus.textContent = error.message;
+        }
+    }, more ? reviewNextButton : $('review-refresh'));
+}
+
+reviewTab.addEventListener('click', () => loadReview());
+$('review-refresh').addEventListener('click', () => loadReview());
+reviewNextButton.addEventListener('click', () => loadReview(true));
+window.addEventListener('mlttc:auth-changed', syncReviewAccess);
+void syncReviewAccess();
+
 /* ─── 初始化 ─────────────────────────────────────────── */
 // 初始状态：分公司输入不可用，导入确认按钮不可用
 syncBranchInput();
@@ -1827,7 +1654,7 @@ const requestedTab = new URLSearchParams(window.location.search).get('tab');
 if (hashTarget && formRoot && formRoot.contains(hashTarget)) {
     switchPanel('add');
     requestAnimationFrame(() => hashTarget.scrollIntoView({ block: 'start' }));
-} else if (requestedTab && Object.prototype.hasOwnProperty.call(panels, requestedTab)) {
+} else if (requestedTab && requestedTab !== 'review' && Object.hasOwn(panels, requestedTab)) {
     switchPanel(requestedTab);
 } else {
     switchPanel('search');

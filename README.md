@@ -30,6 +30,16 @@
 
 更新日志见 [`CHANGELOG.md`](CHANGELOG.md)，网页版在 `/changelog.html`。
 
+## 车辆信息 D1
+
+车辆资料使用现有 D1 数据库 `mlttcd1`（Pages 绑定 `mlttcd`）。首次部署该功能前执行车辆表迁移，迁移只创建车辆表和索引，支持重复执行。
+
+```sh
+wrangler d1 execute mlttcd1 --remote --file migrations/information/0001_vehicle.sql
+```
+
+登录用户提交后进入待审核。主站管理员可以在车辆信息页的「审核车辆」中通过或驳回。公开搜索使用固定分页，不消耗 KV 写额度，可在 Cloudflare WAF 为 `/api/information-D1` 设置边缘查询限流。写入及审核使用现有 `mlttckv` 按账号限流。
+
 ## 请求频率限制（Rate limiting）
 
 防「请求过多」分两层：应用层在本仓库代码里（随代码生效），边缘层需要在 Cloudflare

@@ -34,22 +34,23 @@
 			<hcw-button id="search-btn" class="menu-btn is-active" data-menu="search">查询车辆信息</hcw-button>
 			<hcw-button id="add-btn" class="menu-btn" data-menu="add">添加车辆信息</hcw-button>
 			<hcw-button id="import-btn" class="menu-btn" data-menu="import">批量导入</hcw-button>
+			<hcw-button id="review-btn" class="menu-btn hidden" data-menu="review" hidden>审核车辆</hcw-button>
 		</div>
 
 		<div class="form-panel">
 			<!-- ── 查询模块 ─────────────────────────────── -->
 			<div hcw-card id="search-form" class="form-card information-card">
-				<div class="card-lead">按公司、关键词或车辆ID查询车辆记录。</div>
+				<div class="card-lead">查询已审核的车辆。公司、自编号和车牌号支持前缀匹配，VIN 和车辆 ID 须完整输入。</div>
 				<div class="grid-2col">
 					<div class="form-group">
 						<label for="search-company">公司 <span class="optional">(可选)</span></label>
-						<input hcw-input type="text" id="search-company" name="searchCompany"
-							placeholder="输入公司名称或简称搜索..." autocomplete="off">
+						<input hcw-input type="text" id="search-company" name="searchCompany" maxlength="100"
+							placeholder="输入公司名称开头" autocomplete="off">
 					</div>
 					<div class="form-group">
 						<label for="search-keyword">关键词搜索 <span class="optional">(自编号 / 车牌号 / VIN)</span></label>
-						<input hcw-input type="text" id="search-keyword" name="searchKeyword"
-							placeholder="输入自编号、车牌号或VIN" autocomplete="off">
+						<input hcw-input type="text" id="search-keyword" name="searchKeyword" maxlength="100"
+							placeholder="输入自编号、车牌号或完整 VIN" autocomplete="off">
 					</div>
 					<div class="form-group full-width">
 						<label for="search-id">车辆ID（精确查找）</label>
@@ -63,22 +64,23 @@
 				</div>
 				<div id="search-result" class="result-area hidden">
 					<div class="result-header">
-						<span id="result-count">共 0 条结果</span>
+						<span id="result-count" role="status"></span>
 					</div>
-					<div id="result-list" class="result-list"></div>
+					<div id="result-list" class="result-list result-list--grid"></div>
+					<hcw-button id="nextSearchBtn" class="hidden" hidden>加载更多</hcw-button>
 				</div>
 			</div>
 
 			<!-- ── 添加模块 ─────────────────────────────── -->
 			<div hcw-card id="add-form" class="form-card information-card hidden">
 				<div class="card-lead">
-					录入车辆基础信息、车牌与配置
+					登录后提交车辆资料，审核通过后可查询。带 * 的字段必填。
 				</div>
 				<details class="help-box" id="add-help">
 					<summary class="help-box-summary">填写说明：代号、格式要求、字段联动与「全部」按钮</summary>
 					<div class="help-box-body">
 						<p class="code-note">
-							代号说明：<code>UNKN</code> = 信息未知（暂留空）——不清楚具体取值时填它即可，不算填错；接入接口后按空值提交。
+							代号说明：<code>UNKN</code> = 信息未知（暂留空）——不清楚具体取值时填它即可，不算填错；提交时按空值处理，必填字段须提供实际值。
 						</p>
 						<p class="code-note">
 							格式要求：日期 <code>YYYY-MM-DD</code>（<code>/</code> 与 <code>-</code> 皆可，月日自动补 0，年份写两位按 <code>20xx</code> 识别）；VIN <code>17 位</code>字母数字（不含 I/O/Q）；车牌前缀 <code>琼A</code>、后缀 <code>5–6 位</code>字母数字（中国香港车牌不限）。
@@ -115,8 +117,8 @@
 									autocomplete="off">
 							</div>
 							<div class="form-group">
-								<label for="company">公司</label>
-								<input hcw-input type="text" id="company" name="company"
+								<label for="company">公司 <span class="required-mark" aria-hidden="true">*</span></label>
+								<input hcw-input type="text" id="company" aria-required="true" name="company"
 									placeholder="请输入公司名称" autocomplete="off">
 							</div>
 							<div class="form-group">
@@ -126,8 +128,8 @@
 								<p class="lp" id="branch-hint"></p>
 							</div>
 							<div class="form-group">
-								<label for="vehicle-model">车型</label>
-								<input hcw-input type="text" id="vehicle-model" name="vehicleModel"
+								<label for="vehicle-model">车型 <span class="required-mark" aria-hidden="true">*</span></label>
+								<input hcw-input type="text" id="vehicle-model" aria-required="true" name="model"
 									placeholder="请输入车型" autocomplete="off">
 							</div>
 							<div class="form-group">
@@ -136,8 +138,8 @@
 									placeholder="输入或选择运营状态" autocomplete="off">
 							</div>
 							<div class="form-group">
-								<label for="fuel-type">燃料类型</label>
-								<input hcw-input type="text" id="fuel-type" name="fuelType"
+								<label for="fuel-type">燃料类型 <span class="required-mark" aria-hidden="true">*</span></label>
+								<input hcw-input type="text" id="fuel-type" aria-required="true" name="fuelType"
 									placeholder="输入或选择燃料类型" autocomplete="off">
 							</div>
 							<div class="form-group full-width">
@@ -151,8 +153,8 @@
 									autocomplete="off">
 							</div>
 							<div class="form-group">
-								<label for="vehicle-type">车辆类型</label>
-								<input hcw-input type="text" id="vehicle-type" name="vehicleType"
+								<label for="vehicle-type">车辆类型 <span class="required-mark" aria-hidden="true">*</span></label>
+								<input hcw-input type="text" id="vehicle-type" aria-required="true" name="vehicleType"
 									placeholder="输入或选择车辆类型" autocomplete="off">
 							</div>
 						</div>
@@ -172,8 +174,8 @@
 								<input type="hidden" id="plate-region" name="plateRegion" value="mainland">
 							</div>
 							<div class="form-group">
-								<label for="plate-prefix">车牌号前缀</label>
-								<input hcw-input type="text" id="plate-prefix" name="platePrefix"
+								<label for="plate-prefix">车牌号前缀 <span class="required-mark" aria-hidden="true">*</span></label>
+								<input hcw-input type="text" id="plate-prefix" aria-required="true" name="platePrefix"
 									placeholder="例：琼A、粤B、京A等" autocomplete="off">
 							</div>
 							<div class="form-group">
@@ -295,7 +297,7 @@
 						<hcw-button primary flat style="min-width: 6rem;" id="submitAddBtn">保存车辆</hcw-button>
 						<hcw-button style="min-width: 5rem;" id="resetAddBtn">清空表单</hcw-button>
 					</div>
-					<div id="add-result" class="result-card hidden"></div>
+					<div id="add-result" role="status" class="result-card hidden"></div>
 				</div>
 			</div>
 
@@ -306,9 +308,9 @@
 					<p class="lp">
 						支持 .csv / .xlsx（XLSX 取第一个能认出表头的工作表，通常是第一张）。CSV 编码自动识别（UTF-8 / GBK·GB18030 / UTF-16 都可）。
 						表头至少包含：公司、车型、燃料类型、车辆类型、车牌号前缀；其余列可选：自编号、分公司/车队、运营状态、VIN码、出厂编号、车牌地区、车牌号后缀、发动机、电机、电池、变速器、车桥、底盘、轮胎、悬挂、踏步、空调、车门、出厂日期、上线日期、报废日期、备注。
-						超过 20 行会自动分页预览。
+						每批最多 20 条，文件上限 2 MB。
 					</p>
-					<p class="lp">当前为页面 / 交互版本：查询、写入和批量写入接口尚未接入；导入会先在本地完成解析、校验与预览，确认上传只提示待接入。</p>
+					<p class="lp">登录后可上传。整批资料校验通过后进入审核队列。</p>
 				</div>
 				<div id="import-body">
 					<div class="tt-drop" id="import-drop">
@@ -330,9 +332,15 @@
 						<hcw-button primary flat style="min-width: 6rem;" id="import-confirm" disabled>确认上传</hcw-button>
 						<hcw-button style="min-width: 5rem;" id="import-clear">清空</hcw-button>
 					</div>
-					<div id="import-result" class="result-card hidden"></div>
+					<div id="import-result" role="status" class="result-card hidden"></div>
 				</div>
 			</div>
+			<section hcw-card id="review-form" class="form-card information-card hidden" hidden aria-label="审核车辆">
+				<p id="review-status" class="card-lead" role="status"></p>
+				<div class="btn-group"><hcw-button id="review-refresh">刷新待审核列表</hcw-button></div>
+				<div id="review-list" class="result-list--grid"></div>
+				<hcw-button id="review-next" class="hidden" hidden>加载更多</hcw-button>
+			</section>
 		</div>
 	</hcw-article>
 
