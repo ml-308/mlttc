@@ -1,4 +1,4 @@
-// GET 搜索已发布车辆或管理员审核列表；POST 提交；PATCH 审核。
+// GET 查询已发布车辆；POST 提交车辆资料。
 import { requireUser } from '../_lib/auth-guard.js';
 import { json, jsonError } from '../_lib/response.js';
 import { enforceRateLimit, LIMITS } from '../ratelimit.js';
@@ -16,9 +16,8 @@ const PUBLIC_COLUMNS = [
     'ID AS id', ...PUBLIC_FIELDS.map((field) => field.toUpperCase() + ' AS ' + field),
     "CASE WHEN PLATEREGION = 'hk' OR PLATESUFFIX IS NOT NULL THEN PLATE END AS plate",
 ].join(', ');
-const REVIEW_COLUMNS = ['ID AS id', ...VEHICLE_FIELDS.map((field) => field.toUpperCase() + ' AS ' + field)].join(', ');
 
-async function getActor(request, env, admin = false) {
+async function getActor(request, env) {
     if (!env.JWT_SECRET) return { response: jsonError('用户服务暂不可用', 503) };
     const auth = await requireUser(request, env);
     if (!auth.ok) return auth;
@@ -26,11 +25,8 @@ async function getActor(request, env, admin = false) {
     if (!Number.isSafeInteger(id) || id <= 0 || !Number.isFinite(auth.payload.exp)) {
         return { response: jsonError('登录已过期，请重新登录', 401) };
     }
-    const user = await env.mlttcd.prepare('SELECT id, adm FROM USER WHERE id = ?').bind(id).first();
+    const user = await env.mlttcd.prepare('SELECT id FROM USER WHERE id = ?').bind(id).first();
     if (!user) return { response: jsonError('请重新登录', 401) };
-    if (admin && !['adm', 'admin'].includes(String(user.adm).trim().toLowerCase())) {
-        return { response: jsonError('无车辆审核权限', 403) };
-    }
     return { id };
 }
 
@@ -77,14 +73,6 @@ async function search(request, env) {
     const params = new URL(request.url).searchParams;
     const after = params.get('after') ?? '';
     if (after && !isVehicleId(after)) return jsonError('分页游标格式不正确', 400);
-    if (params.get('scope') === 'pending') {
-        const actor = await getActor(request, env, true);
-        if (actor.response) return actor.response;
-        const { results } = await env.mlttcd.prepare(
-            'SELECT ' + REVIEW_COLUMNS + ' FROM VEHICLE WHERE PASS = 0 AND ID > ? ORDER BY ID LIMIT ?',
-        ).bind(after, PAGE_SIZE + 1).all();
-        return pageResponse(results);
-    }
     const id = params.get('id')?.trim() ?? '';
     const company = params.get('company')?.trim() ?? '';
     const keyword = halfWidth(params.get('keyword') ?? '').trim();
@@ -185,40 +173,27 @@ async function submit(request, env, actor, body) {
     return jsonError('暂时无法生成车辆 ID，请重试', 503);
 }
 
-async function review(request, env, actor, body) {
-    if (!isVehicleId(body.id) || !['approve', 'reject'].includes(body.decision)) {
-        return jsonError('请提供车辆 ID 和有效的审核操作', 400);
-    }
-    const limited = await enforceRateLimit(request, env, {
-        ...LIMITS.vehicleReview, suffix: 'user:' + actor.id,
-    });
-    if (limited) return limited;
-    const pass = body.decision === 'approve' ? 1 : -1;
-    const { meta } = await env.mlttcd.prepare(
-        'UPDATE VEHICLE SET PASS = ?, PASSER = ?, PASSTIME = ? WHERE ID = ? AND PASS = 0',
-    ).bind(pass, actor.id, new Date().toISOString(), body.id).run();
-    if (meta.changes !== 1) return jsonError('这条记录已处理或已不存在', 409);
-    return json({ success: true });
-}
-
 async function route(request, env) {
-    if (!['GET', 'POST', 'PATCH'].includes(request.method)) {
+    if (!['GET', 'POST'].includes(request.method)) {
         const response = jsonError('不支持此请求方法', 405);
-        response.headers.set('Allow', 'GET, POST, PATCH');
+        response.headers.set('Allow', 'GET, POST');
         return response;
     }
-    if (request.method !== 'GET') {
+    if (request.method === 'GET' && new URL(request.url).searchParams.get('scope') === 'pending') {
+        return jsonError('待审核列表已迁移至管理站', 410);
+    }
+    if (request.method === 'POST') {
         if (request.headers.get('Origin') !== new URL(request.url).origin) return jsonError('仅允许同源提交', 403);
         const type = request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase();
         if (type !== 'application/json') return jsonError('仅接受 JSON 请求', 415);
     }
     if (!env.mlttcd) return jsonError('车辆数据库暂不可用', 503);
     if (request.method === 'GET') return search(request, env);
-    const actor = await getActor(request, env, request.method === 'PATCH');
+    const actor = await getActor(request, env);
     if (actor.response) return actor.response;
     const { body, response } = await readJson(request);
     if (response) return response;
-    return request.method === 'PATCH' ? review(request, env, actor, body) : submit(request, env, actor, body);
+    return submit(request, env, actor, body);
 }
 
 export async function onRequest({ request, env }) {

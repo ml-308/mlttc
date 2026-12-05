@@ -1,35 +1,15 @@
 // src/pages/information.js
-// 查询、单条录入、批量导入和管理员审核。
-// 全局轻提示：showMessage(文案, 是否作为错误提示, 选项)
+// 查询、单条录入和批量导入。
 import { showMessage } from '/lib/ui/message.mjs';
-// 二次确认弹窗：返回被点击按钮的下标（从 1 开始计数）
-import { showConfirm } from '/lib/ui/popup.mjs';
+import { showConfirm, showDialog } from '/lib/ui/popup.mjs';
 import { createGuard } from '/lib/ui/guard.mjs';
+import { vehicleRequest } from '/lib/vehicle-api.mjs';
 import {
     FIELD_LABELS, VEHICLE_FIELDS, REQUIRED_FIELDS, DATE_FIELDS, MAX_SEARCH_LENGTH, MAX_IMPORT_ROWS,
     getPowertrainProfile, halfWidth, isUnknownValue, isVehicleId, isVin, isPlatePrefix, isPlateSuffix,
     parseDateText, validateVehicle, vehicleFieldLimit,
 } from '/lib/vehicle-record.mjs';
 
-const API = '/api/information-D1';
-const searchGuard = createGuard();
-const addGuard = createGuard();
-const importGuard = createGuard();
-const reviewGuard = createGuard();
-
-async function vehicleRequest(params, method = 'GET', body, signal) {
-    const response = await fetch(API + (params ? '?' + params : ''), {
-        method, credentials: 'same-origin', signal,
-        ...(body && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
-    });
-    const data = await response.json().catch(() => null);
-    if (!response.ok || !data) {
-        throw Object.assign(new Error(data?.message || '车辆服务暂不可用，请稍后重试'), {
-            index: data?.index, field: data?.field, status: response.status,
-        });
-    }
-    return data;
-}
 // 通用表格解析（CSV / XLSX → 二维数组），负责识别编码并上报给调用方
 import { parseTableFile } from '/lib/timetable-import.mjs';
 // 车辆导入专用规则
@@ -52,6 +32,9 @@ import { loadCityData } from '/lib/data/city-data.mjs';
 
 // 极简查询助手：节点不存在时返回 null，由调用处统一判空
 // 用法：const addResult = $('add-result');
+const searchGuard = createGuard();
+const addGuard = createGuard();
+const importGuard = createGuard();
 const $ = (id) => document.getElementById(id);
 
 // 导入预览每页行数：行数多时只渲染当前页，避免一次插入上百个 <tr>
@@ -66,7 +49,6 @@ const panels = {
     search: $('search-form'),
     add: $('add-form'),
     import: $('import-form'),
-    review: $('review-form'),
 };
 
 /**
@@ -104,7 +86,7 @@ menuButtons.forEach((button) => {
         const name = button.dataset.menu;
         if (button.hidden) return;
         const url = new URL(window.location.href);
-        if (name === 'search' || name === 'review') url.searchParams.delete('tab');
+        if (name === 'search') url.searchParams.delete('tab');
         else url.searchParams.set('tab', name);
         url.hash = '';
         history.replaceState(history.state, '', url);
@@ -412,22 +394,45 @@ let searchController;
 let searchQuery;
 let searchNext;
 
-function vehicleCard(record, fields) {
-    const card = document.createElement('article');
-    card.className = 'result-card vehicle-result';
+function vehicleCard(record) {
+    const card = document.createElement('a');
+    card.className = 'vehicle-result';
+    card.href = '/information-detail.html?' + new URLSearchParams({ id: record.id, from: 'search' });
+
+    const heading = document.createElement('div');
+    heading.className = 'vehicle-result-heading';
     const title = document.createElement('h3');
-    title.textContent = record.model;
-    const lines = document.createElement('dl');
-    for (const [label, value] of [['车辆 ID', record.id], ...fields]) {
-        if (!value) continue;
-        const key = document.createElement('dt');
-        const text = document.createElement('dd');
-        key.textContent = label;
-        text.textContent = value;
-        lines.append(key, text);
+    title.textContent = record.model || '车型未提供';
+    const company = document.createElement('p');
+    company.textContent = [record.company, record.branch].filter(Boolean).join(' · ');
+    heading.append(title, company);
+
+    const metadata = document.createElement('dl');
+    for (const field of ['selfNo', 'plate', 'operationStatus', 'fuelType', 'vehicleType']) {
+        if (!record[field]) continue;
+        const pair = document.createElement('div');
+        const term = document.createElement('dt');
+        const value = document.createElement('dd');
+        term.textContent = FIELD_LABELS[field] ?? '车牌号';
+        value.textContent = record[field];
+        pair.append(term, value);
+        metadata.append(pair);
     }
-    card.append(title, lines);
+
+    const footer = document.createElement('div');
+    footer.className = 'vehicle-result-footer';
+    const id = document.createElement('span');
+    id.textContent = 'ID ' + record.id;
+    const action = document.createElement('span');
+    action.className = 'vehicle-result-action';
+    action.textContent = '查看详情 →';
+    footer.append(id, action);
+    card.append(heading, metadata, footer);
     return card;
+}
+
+function rememberSearch(terms) {
+    history.replaceState({ ...history.state, vehicleSearch: terms }, '');
 }
 
 function clearSearchResult() {
@@ -470,8 +475,10 @@ function handleSearch(more = false) {
             return;
         }
         clearSearchResult();
-        params = new URLSearchParams(Object.entries({ company, keyword, id }).filter(([, value]) => value));
+        const terms = { company, keyword, id };
+        params = new URLSearchParams(Object.entries(terms).filter(([, value]) => value));
         searchQuery = params.toString();
+        rememberSearch(terms);
         resultCount.textContent = '正在查询…';
         setHidden($('search-result'), false);
     }
@@ -481,10 +488,7 @@ function handleSearch(more = false) {
         try {
             const data = await vehicleRequest(params, 'GET', null, controller.signal);
             if (controller.signal.aborted) return;
-            const fields = ['company', 'branch', 'selfNo', 'operationStatus', 'fuelType', 'vehicleType'];
-            const cards = data.items.map((record) => vehicleCard(record, [
-                ...fields.map((field) => [FIELD_LABELS[field], record[field]]), ['车牌号', record.plate],
-            ]));
+            const cards = data.items.filter((record) => isVehicleId(record?.id)).map(vehicleCard);
             resultList.append(...cards);
             searchNext = data.next;
             setHidden(nextSearch, !searchNext);
@@ -503,6 +507,7 @@ $('submitSearchBtn')?.addEventListener('click', () => handleSearch());
 nextSearch?.addEventListener('click', () => handleSearch(true));
 $('clearSearchBtn')?.addEventListener('click', () => {
     searchInputs.forEach((input) => { input.value = ''; });
+    rememberSearch(null);
     clearSearchResult();
 });
 searchInputs.forEach((input) => input?.addEventListener('keydown', (event) => {
@@ -542,6 +547,31 @@ function showAddResult(message, type = 'info') {
     setHidden(addResult, false);
 }
 
+function renderAddPreview(record) {
+    const content = document.createElement('div');
+    const styles = document.createElement('link');
+    styles.rel = 'stylesheet';
+    styles.href = '/style/vehicle-preview.css';
+    const list = document.createElement('dl');
+    list.className = 'vehicle-preview';
+    list.tabIndex = 0;
+    list.setAttribute('aria-label', '将提交的车辆资料');
+    for (const field of VEHICLE_FIELDS) {
+        if (record[field] == null) continue;
+        const pair = document.createElement('div');
+        const term = document.createElement('dt');
+        const value = document.createElement('dd');
+        term.textContent = FIELD_LABELS[field];
+        value.textContent = field === 'plateRegion'
+            ? (record[field] === 'hk' ? '中国香港' : '中国大陆')
+            : record[field];
+        pair.append(term, value);
+        list.append(pair);
+    }
+    content.append(styles, list);
+    return content;
+}
+
 function handleSubmit() {
     if (addGuard.busy) return;
     const snapshot = collectVehicleRecord();
@@ -568,6 +598,22 @@ function handleSubmit() {
     setHidden(addResult, true);
     void addGuard.run(async () => {
         try {
+            const choice = await showDialog({
+                title: '确认车辆资料',
+                text: '请核对下方资料。留空或未知的字段不显示，提交后将进入审核。',
+                content: renderAddPreview(record),
+                buttons: ['确认提交', '返回修改'],
+            });
+            if (choice === null) {
+                showAddResult('无法打开预览，请刷新页面后重试。', 'error');
+                return;
+            }
+            if (choice !== 1) return;
+            if (JSON.stringify(snapshot) !== JSON.stringify(collectVehicleRecord())) {
+                showAddResult('资料已变更，请重新预览后提交。', 'info');
+                return;
+            }
+            showAddResult('正在提交车辆资料…');
             const { ids } = await vehicleRequest(null, 'POST', { items: [record] });
             if (JSON.stringify(snapshot) === JSON.stringify(collectVehicleRecord())) resetForm(false);
             showAddResult('已提交审核，车辆 ID 为 ' + ids[0] + '。审核通过后可查询。', 'success');
@@ -1533,92 +1579,6 @@ window.addEventListener('beforeunload', (event) => {
     event.returnValue = '';
 });
 
-/* ─── 管理员审核 ──────────────────────────────────────── */
-const reviewTab = $('review-btn');
-const reviewList = $('review-list');
-const reviewStatus = $('review-status');
-const reviewNextButton = $('review-next');
-let reviewCursor;
-let reviewAccessCheck = 0;
-
-async function syncReviewAccess() {
-    const check = ++reviewAccessCheck;
-    setHidden(reviewTab, true);
-    reviewList.replaceChildren();
-    setHidden(reviewNextButton, true);
-    if (!panels.review.hidden) switchPanel('search');
-    if (!/(?:^|;\s*)user_name=/.test(document.cookie)) return;
-    try {
-        const response = await fetch('/api/profile', { credentials: 'same-origin', cache: 'no-store' });
-        if (!response.ok) return;
-        const { role } = await response.json();
-        if (check === reviewAccessCheck && role === 'admin') setHidden(reviewTab, false);
-    } catch {
-        // 读取登录状态失败时保留普通页面。
-    }
-}
-
-function reviewCard(record, check) {
-    const card = vehicleCard(record, VEHICLE_FIELDS.filter((field) => field !== 'model')
-        .map((field) => [FIELD_LABELS[field], record[field]]));
-    const actions = document.createElement('div');
-    actions.className = 'btn-group';
-    for (const [decision, label] of [['approve', '通过并发布'], ['reject', '驳回']]) {
-        const button = document.createElement('hcw-button');
-        if (decision === 'approve') button.setAttribute('primary', '');
-        button.textContent = label;
-        button.addEventListener('click', () => {
-            if (reviewGuard.busy) return;
-            void reviewGuard.run(async () => {
-                const choice = await showConfirm({ text: '确定' + label + '车辆 ' + record.id + '？', buttons: [label, '取消'] });
-                if (choice !== 1 || check !== reviewAccessCheck) return;
-                try {
-                    await vehicleRequest(null, 'PATCH', { id: record.id, decision });
-                    if (check !== reviewAccessCheck) return;
-                    card.remove();
-                    reviewStatus.textContent = reviewList.children.length || reviewCursor ? '审核已保存' : '没有待审核记录';
-                } catch (error) {
-                    if (check === reviewAccessCheck) showMessage(error.message, true);
-                }
-            }, button);
-        });
-        actions.append(button);
-    }
-    card.append(actions);
-    return card;
-}
-
-function loadReview(more = false) {
-    if (reviewGuard.busy || (more && !reviewCursor)) return;
-    const check = reviewAccessCheck;
-    const params = new URLSearchParams({ scope: 'pending' });
-    if (more) params.set('after', reviewCursor);
-    else {
-        reviewCursor = null;
-        reviewList.replaceChildren();
-        setHidden(reviewNextButton, true);
-    }
-    void reviewGuard.run(async () => {
-        reviewStatus.textContent = '正在读取待审核记录…';
-        try {
-            const { items, next } = await vehicleRequest(params);
-            if (check !== reviewAccessCheck) return;
-            reviewList.append(...items.map((record) => reviewCard(record, check)));
-            reviewCursor = next;
-            setHidden(reviewNextButton, !next);
-            reviewStatus.textContent = reviewList.children.length ? '已显示 ' + reviewList.children.length + ' 条待审核记录' : '没有待审核记录';
-        } catch (error) {
-            if (check === reviewAccessCheck) reviewStatus.textContent = error.message;
-        }
-    }, more ? reviewNextButton : $('review-refresh'));
-}
-
-reviewTab.addEventListener('click', () => loadReview());
-$('review-refresh').addEventListener('click', () => loadReview());
-reviewNextButton.addEventListener('click', () => loadReview(true));
-window.addEventListener('mlttc:auth-changed', syncReviewAccess);
-void syncReviewAccess();
-
 /* ─── 初始化 ─────────────────────────────────────────── */
 // 初始状态：分公司输入不可用，导入确认按钮不可用
 syncBranchInput();
@@ -1645,3 +1605,10 @@ function syncPanelFromLocation() {
 }
 window.addEventListener('hashchange', syncPanelFromLocation);
 syncPanelFromLocation();
+const previousSearch = history.state?.vehicleSearch;
+if (!panels.search.hidden && previousSearch) {
+    for (const [index, key] of ['company', 'keyword', 'id'].entries()) {
+        searchInputs[index].value = previousSearch[key] ?? '';
+    }
+    handleSearch();
+}

@@ -71,7 +71,7 @@ node tools/icons/build.mjs
 wrangler d1 execute mlttcd1 --remote --file migrations/information/0001_vehicle.sql
 ```
 
-登录用户提交后进入待审核。主站管理员可以在车辆信息页的「审核车辆」中通过或驳回。公开搜索使用固定分页，不消耗 KV 写额度，可在 Cloudflare WAF 为 `/api/information-D1` 设置边缘查询限流。写入及审核使用现有 `mlttckv` 按账号限流。
+登录用户提交后进入待审核。具备车辆审核权限的账号可以在管理站的「车辆审核」中查看、通过或驳回。公开搜索使用固定分页，不消耗 KV 写额度，可在 Cloudflare WAF 为 `/api/information-D1` 设置边缘查询限流。提交使用现有 `mlttckv` 按账号限流。
 
 ## 请求频率限制（Rate limiting）
 

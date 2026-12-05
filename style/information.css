@@ -1,29 +1,104 @@
-.vehicle-result h3 {
-    margin: 0 0 .75rem;
-    font-size: var(--text-title);
+.vehicle-result {
+    display: flex;
+    flex-direction: column;
+    gap: .875rem;
+    padding: clamp(.875rem, 2vw, 1.25rem);
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius-md);
+    background: var(--bg-card);
+    box-shadow: var(--shadow-xs);
+    color: var(--text-primary);
+    text-decoration: none;
     overflow-wrap: anywhere;
+    transition: background-color var(--transition-fast), border-color var(--transition-fast),
+        translate var(--dur-fast) var(--ease-standard), scale var(--dur-fast) var(--ease-standard);
 }
 
-.vehicle-result dl {
-    display: grid;
-    grid-template-columns: minmax(5rem, auto) minmax(0, 1fr);
-    gap: .25rem .75rem;
+.vehicle-result:hover {
+    border-color: var(--primary);
+    background: var(--bg-hover);
+    color: var(--text-primary);
+    text-decoration: none;
+    translate: 0 -2px;
+}
+
+.vehicle-result:active { scale: .98; }
+
+.vehicle-result:focus-visible,
+.vehicle-detail-back:focus-visible {
+    outline: 2px solid var(--primary-ink);
+    outline-offset: 2px;
+}
+
+.vehicle-result h3 {
     margin: 0;
+    font-size: var(--text-title);
+    line-height: var(--leading-title);
 }
 
-.vehicle-result dt {
+.vehicle-result-heading p {
+    margin: .25rem 0 0;
     color: var(--text-secondary);
 }
 
-.vehicle-result dd {
+.vehicle-result-heading p:empty { display: none; }
+
+.vehicle-result dl {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 6rem), 1fr));
+    gap: .5rem .75rem;
     margin: 0;
-    overflow-wrap: anywhere;
-    white-space: pre-wrap;
 }
 
-#nextSearchBtn,
-#review-next {
-    margin-top: .75rem;
+.vehicle-result dt,
+.vehicle-result-footer { font-size: var(--text-caption); }
+
+.vehicle-result dt { color: var(--text-secondary); }
+.vehicle-result dd { margin: .125rem 0 0; }
+
+.vehicle-result-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .375rem .75rem;
+    margin-top: auto;
+    padding-top: .75rem;
+    border-top: 1px solid var(--border-light);
+    color: var(--text-secondary);
+}
+
+.vehicle-result-footer span:first-child { font-family: var(--font-mono); }
+.vehicle-result-action { color: var(--primary-ink); font-weight: 700; }
+.vehicle-result:is(:hover, :focus-visible) .vehicle-result-action { text-decoration: underline; }
+
+.vehicle-detail { width: min(100%, 52rem); margin-inline: auto; }
+.vehicle-detail .detail-title { overflow-wrap: anywhere; }
+.vehicle-detail-state { text-align: center; padding-block: 2rem; }
+.vehicle-detail-state p { margin: 0; }
+.vehicle-detail-state button { margin-top: .75rem; min-height: 44px; }
+.vehicle-detail [hidden] { display: none !important; }
+.vehicle-detail-fields { margin: 0; }
+.vehicle-detail-fields dd { margin: 0; overflow-wrap: anywhere; }
+
+.vehicle-detail-back {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding-inline: .875rem;
+    border-radius: var(--radius-sm);
+    color: var(--primary-ink);
+    font-weight: 600;
+}
+
+.vehicle-detail-back:hover { background: var(--bg-hover); }
+#nextSearchBtn { margin-top: .75rem; }
+
+@media (prefers-reduced-motion: reduce) {
+    .vehicle-result { transition: none; }
+    .vehicle-result:hover { translate: none; }
+    .vehicle-result:active { scale: none; }
 }
 
 /* style/information.css

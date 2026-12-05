@@ -37,7 +37,6 @@
 			<hcw-button id="search-btn" class="menu-btn is-active" data-menu="search">查询车辆信息</hcw-button>
 			<hcw-button id="add-btn" class="menu-btn" data-menu="add">添加车辆信息</hcw-button>
 			<hcw-button id="import-btn" class="menu-btn" data-menu="import">批量导入</hcw-button>
-			<hcw-button id="review-btn" class="menu-btn hidden" data-menu="review" hidden>审核车辆</hcw-button>
 		</nav>
 
 		<div class="form-panel">
@@ -65,7 +64,7 @@
 					<hcw-button primary flat style="min-width: 6rem;" id="submitSearchBtn">查询车辆信息</hcw-button>
 					<hcw-button style="min-width: 4rem;" id="clearSearchBtn">清除</hcw-button>
 				</div>
-				<div id="search-result" class="result-area hidden">
+				<div id="search-result" class="result-area hidden" hidden>
 					<div class="result-header">
 						<span id="result-count" role="status"></span>
 					</div>
@@ -297,7 +296,7 @@
 					</section>
 
 					<div class="btn-group">
-						<hcw-button primary flat style="min-width: 6rem;" id="submitAddBtn">保存车辆</hcw-button>
+						<hcw-button primary flat style="min-width: 6rem;" id="submitAddBtn">预览并提交</hcw-button>
 						<hcw-button style="min-width: 5rem;" id="resetAddBtn">清空表单</hcw-button>
 					</div>
 					<div id="add-result" role="status" class="result-card hidden"></div>
@@ -338,12 +337,6 @@
 					<div id="import-result" role="status" class="result-card hidden"></div>
 				</div>
 			</div>
-			<section hcw-card id="review-form" class="form-card information-card hidden" hidden aria-label="审核车辆">
-				<p id="review-status" class="card-lead" role="status"></p>
-				<div class="btn-group"><hcw-button id="review-refresh">刷新待审核列表</hcw-button></div>
-				<div id="review-list" class="result-list--grid"></div>
-				<hcw-button id="review-next" class="hidden" hidden>加载更多</hcw-button>
-			</section>
 		</div>
 	</hcw-article>
 
