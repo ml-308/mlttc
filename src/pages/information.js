@@ -26,7 +26,7 @@ import {
 // 匹配下拉（输入框 + 候选列表，样式复用城市选择器）
 import { attachMatchPicker } from '/lib/data/match-picker.mjs';
 // 车辆页候选数据：字典 / 品牌系列 / 车牌前缀
-import { loadVehicleData, fieldItems, platePrefixItems, withUnknown, UNKNOWN_CODE } from '/lib/data/vehicle-data.mjs';
+import { loadVehicleData, companyItems, fieldItems, platePrefixItems, withUnknown, UNKNOWN_CODE } from '/lib/data/vehicle-data.mjs';
 // 拼音表复用城市数据，用于「海口公交 / hkjt」这类拼音匹配
 import { loadCityData } from '/lib/data/city-data.mjs';
 
@@ -280,7 +280,7 @@ const FIELD_FORMATS = {
     factoryDate: DATE_FORMAT,
     onlineDate: DATE_FORMAT,
     scrapDate: DATE_FORMAT,
-    searchId: { test: isVehicleId, message: '车辆ID应为 12 位数字' },
+    searchId: { test: (value) => isVehicleId(halfWidth(value).trim()), message: '车辆 ID 应为 12 位数字' },
 };
 
 /** 把控件恢复成「未判断」的中性态（清空表单、切换面板后使用） */
@@ -349,8 +349,9 @@ function validateControl(el) {
     return filled;
 }
 
-// 只校验可编辑控件：隐藏字段与文件选择框不参与
+// 公司、关键词是自由查询条件，不套用录入表单的校验提示。
 const validatedControls = trackedControls.filter((el) => {
+    if (panels.search.contains(el)) return el.id === 'search-id';
     const type = (el.getAttribute('type') || '').toLowerCase();
     return type !== 'hidden' && type !== 'file';
 });
@@ -386,18 +387,25 @@ function resetValidation(root) {
 
 
 /* ─── 查询车辆信息 ──────────────────────────────────────── */
-const searchInputs = ['search-company', 'search-keyword', 'search-id'].map($);
+const searchFields = { company: $('search-company'), keyword: $('search-keyword'), id: $('search-id') };
+const searchResult = $('search-result');
+const searchSkeleton = $('vehicle-result-skeleton');
 const resultCount = $('result-count');
 const resultList = $('result-list');
 const nextSearch = $('nextSearchBtn');
 let searchController;
 let searchQuery;
 let searchNext;
+let searchItems = [];
+let searchCompanyPicker;
 
 function vehicleCard(record) {
     const card = document.createElement('a');
     card.className = 'vehicle-result';
     card.href = '/information-detail.html?' + new URLSearchParams({ id: record.id, from: 'search' });
+    card.addEventListener('click', (event) => {
+        if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) rememberSearch();
+    });
 
     const heading = document.createElement('div');
     heading.className = 'vehicle-result-heading';
@@ -431,91 +439,148 @@ function vehicleCard(record) {
     return card;
 }
 
-function rememberSearch(terms) {
-    history.replaceState({ ...history.state, vehicleSearch: terms }, '');
+function readSearchFields() {
+    return Object.fromEntries(Object.entries(searchFields).map(([key, input]) => [key, input.value.trim()]));
+}
+
+function rememberSearch(snapshot = {
+    fields: readSearchFields(), query: searchQuery, items: searchItems, next: searchNext,
+}) {
+    try {
+        history.replaceState({ ...history.state, vehicleSearch: snapshot }, '');
+    } catch {
+        // 历史记录写入受限时也允许照常打开详情。
+    }
+}
+
+function updateSearchResults() {
+    setHidden(nextSearch, !searchNext);
+    if (!searchItems.length) resultCount.textContent = '没有找到符合条件的车辆';
+    else resultCount.textContent = searchNext
+        ? '已显示 ' + searchItems.length + ' 条结果'
+        : '共 ' + searchItems.length + ' 条结果';
+}
+
+function restoreSearch() {
+    const saved = history.state?.vehicleSearch;
+    if (panels.search.hidden || !saved?.fields || !saved.query || !Array.isArray(saved.items)) return;
+    for (const [key, input] of Object.entries(searchFields)) input.value = saved.fields[key] ?? '';
+    searchQuery = saved.query;
+    searchItems = saved.items;
+    searchNext = saved.next;
+    resultList.replaceChildren(...searchItems.map(vehicleCard));
+    updateSearchResults();
+    setHidden(searchResult, false);
 }
 
 function clearSearchResult() {
     searchController?.abort();
     searchQuery = null;
     searchNext = null;
-    setHidden($('search-result'), true);
+    searchItems = [];
+    setHidden(searchResult, true);
     setHidden(nextSearch, true);
     resultList.replaceChildren();
+    resultList.removeAttribute('aria-busy');
     resultCount.textContent = '';
-    resetValidation(panels.search);
+}
+
+function searchParameters() {
+    const { company, keyword, id: rawId } = readSearchFields();
+    const id = halfWidth(rawId).trim();
+    if (id) {
+        if (isVehicleId(id)) return new URLSearchParams({ id });
+        validateControl(searchFields.id);
+        searchFields.id.focus();
+        return null;
+    }
+    if (!company && !keyword) {
+        showMessage('请选择公司或输入关键词', true);
+        searchFields.company.focus();
+        return null;
+    }
+    if (keyword && [...halfWidth(keyword).trim()].length < 2) {
+        showMessage('关键词至少需要 2 个字符', true);
+        searchFields.keyword.focus();
+        return null;
+    }
+    if ([company, keyword].some((term) => term.length > MAX_SEARCH_LENGTH)) {
+        showMessage('查询条件超过长度限制', true);
+        return null;
+    }
+    return new URLSearchParams(Object.entries({ company, keyword }).filter(([, value]) => value));
 }
 
 function handleSearch(more = false) {
     if (searchGuard.busy) return;
+    searchCompanyPicker?.close();
     let params;
     if (more) {
         if (!searchQuery || !searchNext) return;
         params = new URLSearchParams(searchQuery);
         params.set('after', searchNext);
     } else {
-        const [company, keyword, id] = searchInputs.map((input) => input.value.trim());
-        if (id && !isVehicleId(id)) {
-            validateControl(searchInputs[2]);
-            searchInputs[2].focus();
-            return;
-        }
-        if (!company && !keyword && !id) {
-            showMessage('请输入至少一个查询条件', true);
-            searchInputs[0].focus();
-            return;
-        }
-        if (!id && keyword && [...halfWidth(keyword)].length < 2) {
-            showMessage('关键词至少需要 2 个字符', true);
-            searchInputs[1].focus();
-            return;
-        }
-        if ([company, keyword].some((term) => term.length > MAX_SEARCH_LENGTH)) {
-            showMessage('查询条件超过长度限制', true);
-            return;
-        }
+        params = searchParameters();
+        if (!params) return;
+        rememberSearch(null);
         clearSearchResult();
-        const terms = { company, keyword, id };
-        params = new URLSearchParams(Object.entries(terms).filter(([, value]) => value));
         searchQuery = params.toString();
-        rememberSearch(terms);
         resultCount.textContent = '正在查询…';
-        setHidden($('search-result'), false);
+        const count = params.has('id') ? 1 : 3;
+        for (let index = 0; index < count; index += 1) {
+            resultList.append(searchSkeleton.content.cloneNode(true));
+        }
+        setHidden(searchResult, false);
     }
+
     const controller = new AbortController();
     searchController = controller;
+    resultList.setAttribute('aria-busy', 'true');
     void searchGuard.run(async () => {
         try {
             const data = await vehicleRequest(params, 'GET', null, controller.signal);
             if (controller.signal.aborted) return;
-            const cards = data.items.filter((record) => isVehicleId(record?.id)).map(vehicleCard);
-            resultList.append(...cards);
+            const items = data.items.filter((record) => isVehicleId(record?.id));
+            if (!more) resultList.replaceChildren();
+            resultList.append(...items.map(vehicleCard));
+            searchItems = searchItems.concat(items);
             searchNext = data.next;
-            setHidden(nextSearch, !searchNext);
-            resultCount.textContent = resultList.children.length
-                ? '已显示 ' + resultList.children.length + ' 条结果'
-                : '没有找到符合条件的车辆';
+            updateSearchResults();
+            if (!more && !panels.search.hidden && searchItems.length) {
+                searchResult.scrollIntoView({ block: 'nearest' });
+            }
         } catch (error) {
             if (controller.signal.aborted) return;
             if (more) showMessage(error.message, true);
-            else resultCount.textContent = error.message;
+            else {
+                resultList.replaceChildren();
+                resultCount.textContent = error.message;
+            }
+        } finally {
+            if (searchController === controller) {
+                searchController = null;
+                resultList.removeAttribute('aria-busy');
+            }
         }
     }, more ? nextSearch : $('submitSearchBtn'));
 }
 
-$('submitSearchBtn')?.addEventListener('click', () => handleSearch());
-nextSearch?.addEventListener('click', () => handleSearch(true));
-$('clearSearchBtn')?.addEventListener('click', () => {
-    searchInputs.forEach((input) => { input.value = ''; });
+$('submitSearchBtn').addEventListener('click', () => handleSearch());
+nextSearch.addEventListener('click', () => handleSearch(true));
+$('clearSearchBtn').addEventListener('click', () => {
+    searchCompanyPicker?.reset();
+    Object.values(searchFields).forEach((input) => { input.value = ''; });
     rememberSearch(null);
     clearSearchResult();
+    resetValidation(panels.search);
 });
-searchInputs.forEach((input) => input?.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter' && !event.isComposing) {
-        event.preventDefault();
-        handleSearch();
-    }
-}));
+// 先让公司下拉处理高亮选项的回车，剩下的回车才提交查询。
+panels.search.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' || event.isComposing || event.defaultPrevented) return;
+    if (!Object.values(searchFields).includes(event.target)) return;
+    event.preventDefault();
+    handleSearch();
+});
 
 /* ─── 添加车辆信息 ──────────────────────────────────────── */
 // 「添加」面板的固定节点：表单根、公司 → 分公司联动、车牌地区。
@@ -723,6 +788,11 @@ async function initPickers() {
 
     // 拼音表复用城市数据；字不在表里时自动退化为字面匹配
     const pinyin = cityData ? { map: cityData.pinyin, exceptions: cityData.exceptions } : null;
+
+    const companies = companyItems(data);
+    if (companies.length) {
+        searchCompanyPicker = attachMatchPicker(searchFields.company, { items: companies, pinyin });
+    }
 
     // 燃料类型 → 动力系统字段的联动表，数据里没配就整块跳过
     powertrainConfig = data.powertrain || null;
@@ -1605,10 +1675,4 @@ function syncPanelFromLocation() {
 }
 window.addEventListener('hashchange', syncPanelFromLocation);
 syncPanelFromLocation();
-const previousSearch = history.state?.vehicleSearch;
-if (!panels.search.hidden && previousSearch) {
-    for (const [index, key] of ['company', 'keyword', 'id'].entries()) {
-        searchInputs[index].value = previousSearch[key] ?? '';
-    }
-    handleSearch();
-}
+restoreSearch();

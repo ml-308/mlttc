@@ -12,10 +12,9 @@ import {
 const PAGE_SIZE = 20;
 const MAX_BODY = 256 * 1024;
 const PUBLIC_FIELDS = ['selfNo', 'company', 'branch', 'model', 'operationStatus', 'fuelType', 'vehicleType'];
-const PUBLIC_COLUMNS = [
-    'ID AS id', ...PUBLIC_FIELDS.map((field) => field.toUpperCase() + ' AS ' + field),
-    "CASE WHEN PLATEREGION = 'hk' OR PLATESUFFIX IS NOT NULL THEN PLATE END AS plate",
-].join(', ');
+const PUBLIC_PLATE = "CASE WHEN PLATEREGION = 'hk' OR PLATESUFFIX IS NOT NULL THEN PLATE END AS plate";
+const summaryColumns = ['ID AS id', ...PUBLIC_FIELDS.map((field) => field.toUpperCase() + ' AS ' + field), PUBLIC_PLATE].join(', ');
+const detailColumns = ['ID AS id', ...VEHICLE_FIELDS.map((field) => field.toUpperCase() + ' AS ' + field), PUBLIC_PLATE].join(', ');
 
 async function getActor(request, env) {
     if (!env.JWT_SECRET) return { response: jsonError('用户服务暂不可用', 503) };
@@ -71,33 +70,45 @@ function pageResponse(rows) {
 
 async function search(request, env) {
     const params = new URL(request.url).searchParams;
+    const id = halfWidth(params.get('id') ?? '').trim();
+    const detail = params.get('detail') === '1';
+    if (detail && !id) return jsonError('查询车辆详情需要车辆 ID', 400);
+    if (id) {
+        if (!isVehicleId(id)) return jsonError('车辆 ID 应为 12 位数字', 400);
+        // ID 精确查找优先，不受公司、关键词和分页游标影响。
+        const row = await env.mlttcd.prepare(
+            'SELECT ' + (detail ? detailColumns : summaryColumns) + ' FROM VEHICLE WHERE PASS = 1 AND ID = ?',
+        ).bind(id).first();
+        return json({ items: row ? [row] : [], next: null });
+    }
+
     const after = params.get('after') ?? '';
     if (after && !isVehicleId(after)) return jsonError('分页游标格式不正确', 400);
-    const id = params.get('id')?.trim() ?? '';
     const company = params.get('company')?.trim() ?? '';
     const keyword = halfWidth(params.get('keyword') ?? '').trim();
-    if (id && !isVehicleId(id)) return jsonError('车辆ID应为 12 位数字', 400);
     if ([company, keyword].some((term) => term.length > MAX_SEARCH_LENGTH || /[\x00-\x1f\x7f]/.test(term))) {
         return jsonError('查询条件包含非法字符或超过长度限制', 400);
     }
-    if (!id && !company && !keyword) return jsonError('请输入至少一个查询条件', 400);
-    if (!id && keyword && [...keyword].length < 2) return jsonError('关键词至少需要 2 个字符', 400);
+    if (!company && !keyword) return jsonError('请选择公司或输入关键词', 400);
+    if (keyword && [...keyword].length < 2) return jsonError('关键词至少需要 2 个字符', 400);
 
     const where = ['PASS = 1'];
     const args = [];
-    if (id) {
-        where.push('ID = ?');
-        args.push(id);
-    }
     if (company) {
         where.push("COMPANY LIKE ? ESCAPE '!'");
         args.push(pattern(company));
     }
     if (keyword) {
         const match = pattern(keyword);
-        const matches = ["SELFNO LIKE ? ESCAPE '!'", "((PLATEREGION = 'hk' OR PLATESUFFIX IS NOT NULL) AND PLATE LIKE ? ESCAPE '!')"];
-        args.push(match, match);
-        // VIN 只接受完整值，避免通过结果逐字符推测 VIN。
+        const contains = '%' + match;
+        const matches = [
+            "SELFNO LIKE ? ESCAPE '!'",
+            "((PLATEREGION = 'hk' OR PLATESUFFIX IS NOT NULL) AND PLATE LIKE ? ESCAPE '!')",
+            "MODEL LIKE ? ESCAPE '!'",
+            "BRANCH LIKE ? ESCAPE '!'",
+        ];
+        args.push(match, match, contains, contains);
+        // VIN 精确匹配，避免把不完整的 VIN 当作 VIN 搜索。
         if (isVin(keyword)) {
             matches.push('VIN = ?');
             args.push(keyword.toUpperCase());
@@ -109,7 +120,7 @@ async function search(request, env) {
         args.push(after);
     }
     const { results } = await env.mlttcd.prepare(
-        'SELECT ' + PUBLIC_COLUMNS + ' FROM VEHICLE WHERE ' + where.join(' AND ') + ' ORDER BY ID LIMIT ?',
+        'SELECT ' + summaryColumns + ' FROM VEHICLE WHERE ' + where.join(' AND ') + ' ORDER BY ID LIMIT ?',
     ).bind(...args, PAGE_SIZE + 1).all();
     return pageResponse(results);
 }

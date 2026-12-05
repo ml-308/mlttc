@@ -80,6 +80,7 @@
 .vehicle-detail [hidden] { display: none !important; }
 .vehicle-detail-fields { margin: 0; }
 .vehicle-detail-fields dd { margin: 0; overflow-wrap: anywhere; }
+.vehicle-detail-remark dd { white-space: pre-wrap; }
 
 .vehicle-detail-back {
     display: inline-flex;
@@ -94,6 +95,8 @@
 
 .vehicle-detail-back:hover { background: var(--bg-hover); }
 #nextSearchBtn { margin-top: .75rem; }
+#search-result .sk-line:first-child { width: 65%; }
+#search-result .sk-line:last-child { width: 45%; }
 
 @media (prefers-reduced-motion: reduce) {
     .vehicle-result { transition: none; }

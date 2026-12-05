@@ -36,14 +36,12 @@
                     <h1 id="vehicle-detail-title" class="detail-title"></h1>
                     <span id="vehicle-detail-id" class="detail-id"></span>
                 </div>
-                <section class="detail-card" aria-labelledby="vehicle-operation-heading">
-                    <h2 class="detail-section-title" id="vehicle-operation-heading">运营信息</h2>
-                    <dl class="detail-info-grid vehicle-detail-fields" id="vehicle-operation-fields"></dl>
-                </section>
-                <section class="detail-card" aria-labelledby="vehicle-spec-heading">
-                    <h2 class="detail-section-title" id="vehicle-spec-heading">车辆信息</h2>
-                    <dl class="detail-info-grid vehicle-detail-fields" id="vehicle-spec-fields"></dl>
-                </section>
+                <template id="vehicle-detail-section">
+                    <section class="detail-card">
+                        <h2 class="detail-section-title"></h2>
+                        <dl class="detail-info-grid vehicle-detail-fields"></dl>
+                    </section>
+                </template>
             </div>
             <div class="detail-actions">
                 <a class="vehicle-detail-back" data-vehicle-back href="/information.html">返回车辆查询</a>

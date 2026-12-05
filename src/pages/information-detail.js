@@ -1,9 +1,9 @@
 import { vehicleRequest } from '/lib/vehicle-api.mjs';
-import { FIELD_LABELS, isVehicleId } from '/lib/vehicle-record.mjs';
+import { DATE_FIELDS, FIELD_LABELS, halfWidth, isVehicleId } from '/lib/vehicle-record.mjs';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(window.location.search);
-const id = params.get('id');
+const id = halfWidth(params.get('id') ?? '').trim();
 const state = $('vehicle-detail-state');
 const status = $('vehicle-detail-status');
 const content = $('vehicle-detail-content');
@@ -27,19 +27,43 @@ function showState(message, canRetry = false) {
     retry.hidden = !canRetry;
 }
 
-function renderFields(list, record, fields) {
-    list.replaceChildren(...fields.map((field) => {
-        const pair = document.createElement('div');
-        pair.className = 'detail-info-item';
-        const term = document.createElement('dt');
-        term.className = 'detail-label';
-        term.textContent = FIELD_LABELS[field] ?? '车牌号';
-        const value = document.createElement('dd');
-        value.className = 'detail-value';
-        value.textContent = record[field] || (field === 'plate' ? '未公开' : '—');
-        pair.append(term, value);
-        return pair;
-    }));
+const DETAIL_SECTIONS = [
+    ['基本车辆信息', ['company', 'branch', 'selfNo', 'model', 'operationStatus', 'fuelType', 'vehicleType', 'vin', 'factoryNo']],
+    ['车牌号信息', ['plate', 'plateRegion', 'platePrefix', 'plateSuffix']],
+    ['动力系统', ['engine', 'motor', 'battery', 'transmission']],
+    ['车身底盘', ['axle', 'chassis', 'tire', 'suspension', 'step']],
+    ['其他系统', ['airConditioner', 'door']],
+    ['日期信息', DATE_FIELDS],
+    ['备注', ['remark']],
+];
+const PLATE_REGION_LABELS = { mainland: '中国大陆', hk: '中国香港' };
+
+function renderFields(record) {
+    const template = $('vehicle-detail-section');
+    const sections = DETAIL_SECTIONS.map(([title, fields], index) => {
+        const section = template.content.firstElementChild.cloneNode(true);
+        const heading = section.querySelector('h2');
+        heading.id = 'vehicle-detail-heading-' + index;
+        heading.textContent = title;
+        section.setAttribute('aria-labelledby', heading.id);
+        const list = section.querySelector('dl');
+        for (const field of fields) {
+            const pair = document.createElement('div');
+            pair.className = field === 'remark' ? 'detail-info-item vehicle-detail-remark full-width' : 'detail-info-item';
+            const term = document.createElement('dt');
+            term.className = 'detail-label';
+            term.textContent = FIELD_LABELS[field] ?? '车牌号';
+            const value = document.createElement('dd');
+            value.className = 'detail-value';
+            const stored = record[field];
+            const display = field === 'plateRegion' ? (PLATE_REGION_LABELS[stored] ?? stored) : stored;
+            value.textContent = display || '—';
+            pair.append(term, value);
+            list.append(pair);
+        }
+        return section;
+    });
+    template.after(...sections);
 }
 
 async function loadDetail() {
@@ -47,13 +71,12 @@ async function loadDetail() {
     if (!isVehicleId(id)) return showState('车辆 ID 应为 12 位数字。');
     showState('正在加载车辆详情…');
     try {
-        const { items } = await vehicleRequest(new URLSearchParams({ id }));
+        const { items } = await vehicleRequest(new URLSearchParams({ id, detail: '1' }));
         const record = items.find((item) => item?.id === id);
         if (!record) return showState('未找到可公开查看的车辆。');
         $('vehicle-detail-title').textContent = record.model || '车型未提供';
         $('vehicle-detail-id').textContent = '车辆 ID ' + id;
-        renderFields($('vehicle-operation-fields'), record, ['company', 'branch', 'selfNo', 'operationStatus']);
-        renderFields($('vehicle-spec-fields'), record, ['plate', 'fuelType', 'vehicleType']);
+        renderFields(record);
         state.hidden = true;
         content.hidden = false;
     } catch {
