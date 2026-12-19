@@ -18,9 +18,12 @@
 // 查询次数：用户资料与其已上线时刻表用一条 LEFT JOIN 一次取回（原为两次往返）。
 
 /** email 长度上限 */
+import { requireEntryVerification } from '../_lib/entry-verification.js';
+
 const MAX_EMAIL_LEN = 100;
 /** 单个用户最多返回的时刻表条数 */
 const MAX_TIMETABLES = 100;
+
 
 /**
  * 构造 JSON 响应
@@ -67,6 +70,8 @@ function maskEmail(email) {
 }
 
 export async function onRequestGet({ request, env }) {
+  const gate = await requireEntryVerification(request, env);
+  if (!gate.ok) return gate.response;
   try {
     // 不做 KV 限流：本接口是纯读，每请求一次 KV 读写会先撞到「写 1000/天」的免费额度；
     // 滥用由 Cloudflare 面板的 WAF 规则挡。

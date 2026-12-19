@@ -30,6 +30,7 @@ import { enforceRateLimit, LIMITS } from '../ratelimit';
 import { verifyTurnstile } from '../turnstile';
 import { signToken, setAuthCookie, setUserNameCookie } from '../auth';
 import { json, jsonError } from '../_lib/response';
+import { requireEntryVerification } from '../_lib/entry-verification.js';
 
 // 生成12位安全随机数字字符串
 function generate12DigitString() {
@@ -71,6 +72,8 @@ async function hashPassword(password) {
 
 // 检查邮箱是否已注册（GET 请求）
 export async function onRequestGet({ request, env }) {
+  const gate = await requireEntryVerification(request, env);
+  if (!gate.ok) return gate.response;
   // 频率限制：防止被批量探测「哪些邮箱已注册」
   const limited = await enforceRateLimit(request, env, LIMITS.emailCheck);
   if (limited) return limited;

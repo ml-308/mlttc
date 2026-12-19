@@ -25,6 +25,7 @@ import { enforceRateLimit, LIMITS } from '../ratelimit';
 import { recomputeStats } from '../stats-helper';
 import { json } from '../_lib/response';
 import { cleanParam } from '../_lib/params';
+import { requireEntryVerification } from '../_lib/entry-verification.js';
 import { verifyToken, getCookie } from '../auth';
 
 async function getWriteIdentity(request, env) {
@@ -295,6 +296,8 @@ export async function onRequestPost({ request, env }) {
 
 //Get
 export async function onRequestGet({request,env}){
+    const gate = await requireEntryVerification(request, env);
+    if (!gate.ok) return gate.response;
     try {
         // 1. 频率限制：读路径已移除（省 KV 写额度）
         //    enforceRateLimit() 每次调用 = 1 次 KV 读 + 1 次 KV 写，而 KV 免费额度的写只有

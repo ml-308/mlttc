@@ -1,4 +1,5 @@
 // functions/api/stats.js
+import { requireEntryVerification } from '../_lib/entry-verification.js';
 // 接口地址：GET /api/stats
 //
 // 用途：首页「数据速览」——返回已收录线路数、覆盖城市数。
@@ -123,7 +124,9 @@ function jsonStats(lines, cities, updated) {
   });
 }
 
-export async function onRequestGet({ env }) {
+export async function onRequestGet({ request, env }) {
+  const gate = await requireEntryVerification(request, env);
+  if (!gate.ok) return gate.response;
   // 不做 KV 限流：本接口是纯读，每请求一次 KV 读写会先撞到「写 1000/天」的免费额度；
   // 滥用由 Cloudflare 面板的 WAF 规则挡。
   try {

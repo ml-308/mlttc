@@ -19,6 +19,7 @@ import { checkCityInput, describeCityInput, normalizeCityInput, formatCityForSto
 import { showMessage } from '/lib/ui/message.mjs';
 import { createGuard } from '/lib/ui/guard.mjs';
 import { requireLoginForWrite } from '/src/auth-required.js';
+import { ensureEntryVerification } from '/src/entry-required.js';
 import { createImportPanel } from '/lib/ui/timetable-import.mjs';
 import { Complete, timejudge, timeformat, ex_timejudege } from '/lib/timetable.mjs';
 import {
@@ -1403,7 +1404,10 @@ function showAddResult(success, message) {
 }
 
 // ─── 从详情页返回时恢复搜索状态 ─────────────────────
-function restoreSearchState() {
+async function restoreSearchState() {
+    if (!sessionStorage.getItem('timetable_search_state')) return;
+    if (!await ensureEntryVerification()) return;
+
     const saved = sessionStorage.getItem('timetable_search_state');
     if (!saved) return;
 
@@ -1437,8 +1441,8 @@ function restoreSearchState() {
     }
 }
 
-// 页面加载时自动恢复
-restoreSearchState();
+// 页面加载时自动恢复；验证失败时辅助模块会清缓存并回到安全入口。
+void restoreSearchState();
 
 // ─── 草稿：按开关绑定自动保存 + 尝试恢复 ─────────────
 // 放在初始化末尾：此时 add-form 已在 DOM 里、城市选择器也挂好了，用户一动手就有人接盘。
