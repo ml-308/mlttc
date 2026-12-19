@@ -6,7 +6,7 @@
 // 存储：Cloudflare KV 命名空间 env.mlttckv（key 为邮箱，value 不限）
 //
 // 出参统一带 way 字段，便于前端区分状态：
-//   200 {success:true, message:'邮箱正确且可以注册', value, way:1}
+//   200 {success:true, message:'邮箱正确且可以注册', way:1}
 //   404 {message:'邮箱正确但没有注册权限', way:2}
 //   400 {message:'缺少 key 参数', way:0}
 //   500 {message:'服务器错误', way:0}
@@ -34,7 +34,7 @@ export async function onRequestGet({ request, env }) {
     if (value === null) {
       return json({ message: '邮箱正确但没有注册权限', way: 2 }, 404);
     }
-    return json({ success: true, message: '邮箱正确且可以注册', value, way: 1 }, 200);
+    return json({ success: true, message: '邮箱正确且可以注册', way: 1 }, 200);
   } catch (err) {
     return json({ message: '服务器错误', way: 0 }, 500);
   }

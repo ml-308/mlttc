@@ -16,7 +16,7 @@
  */
 
 /** JSON 响应默认头 */
-const JSON_HEADERS = { 'Content-Type': 'application/json' };
+const JSON_HEADERS = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' };
 
 /**
  * 构造 JSON 响应

@@ -109,7 +109,7 @@ export async function onRequestPost({ request, env }) {
       return json({ success: false, message: '无效的请求数据' }, 400);
     }
 
-    const { email, password, agree, policyVersion, agreedAt } = body;
+    const { email, password, agree, policyVersion, agreedAt, registrationCode } = body;
 
     // 必须明确同意《用户协议》与《隐私政策》后方可注册（服务端强制校验，防止绕过前端）
     if (agree !== true) {
@@ -130,6 +130,14 @@ export async function onRequestPost({ request, env }) {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(email.trim())) {
       return json({ success: false, message: '邮箱格式不正确' }, 400);
+    }
+
+    if (typeof registrationCode !== 'string' || !registrationCode.trim()) {
+      return json({ success: false, message: '注册码不能为空' }, 400);
+    }
+    const allowedCode = await env.mlttckv.get(email.trim().toLowerCase());
+    if (allowedCode === null || allowedCode !== registrationCode.trim()) {
+      return json({ success: false, message: '注册码错误或邮箱未获准注册' }, 400);
     }
 
     // 人机验证：放在写库之前拦截（未配置 TURNSTILE_SECRET 时 skipped:true → 放行）

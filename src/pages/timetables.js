@@ -18,6 +18,7 @@ import { mountCityPicker, attachCityPicker } from '/lib/data/city-picker.mjs';
 import { checkCityInput, describeCityInput, normalizeCityInput, formatCityForStorage } from '/lib/ui/city-chooser.mjs';
 import { showMessage } from '/lib/ui/message.mjs';
 import { createGuard } from '/lib/ui/guard.mjs';
+import { requireLoginForWrite } from '/src/auth-required.js';
 import { createImportPanel } from '/lib/ui/timetable-import.mjs';
 import { Complete, timejudge, timeformat, ex_timejudege } from '/lib/timetable.mjs';
 import {
@@ -841,14 +842,9 @@ function confirmAdd(event) {
 }
 
 async function doConfirmAdd() {
-    const name = await fetch('/api/profile', { credentials: 'include' })
-    .then(r => r.ok ? r.json() : null)
-    .then(data => data?.user?.email || data?.email || '')
-    .catch(() => '');
-    if(!name){
-        showMessage("请先登录", true);
-        return;
-    }
+    const user = await requireLoginForWrite();
+    const name = user?.email || user?.EMAIL || '';
+    if (!name) return;
     cityinput();
     wayinput();
     startinput();
@@ -1331,20 +1327,33 @@ function renderPage() {
         const time1Display = formatTimeDisplay(item.TIMEONE);
         const time2Display = formatTimeDisplay(item.TIMETWO);
 
-        card.innerHTML = `
-            <div class="result-item-header">
-                <span class="result-item-id">#${item.ID}</span>
-                <span class="result-item-route">${item.CITY} · ${item.WAY}</span>
-            </div>
-            <div class="result-item-body">
-                <div class="result-item-stations">
-                    <span class="station-name">${item.START}</span>
-                    <span class="station-arrow">↔</span>
-                    <span class="station-name">${item.END}</span>
-                </div>
-                ${item.SPECIAL && item.SPECIAL !== '无' ? `<div class="result-item-note">${item.SPECIAL}</div>` : ''}
-            </div>
-        `;
+        const header = document.createElement('div');
+        header.className = 'result-item-header';
+        const id = document.createElement('span');
+        id.className = 'result-item-id';
+        id.textContent = `#${item.ID ?? ''}`;
+        const route = document.createElement('span');
+        route.className = 'result-item-route';
+        route.textContent = `${item.CITY || ''} · ${item.WAY || ''}`;
+        header.append(id, route);
+        const body = document.createElement('div');
+        body.className = 'result-item-body';
+        const stations = document.createElement('div');
+        stations.className = 'result-item-stations';
+        for (const [value, className] of [[item.START, 'station-name'], ['↔', 'station-arrow'], [item.END, 'station-name']]) {
+            const station = document.createElement('span');
+            station.className = className;
+            station.textContent = value == null ? '' : String(value);
+            stations.appendChild(station);
+        }
+        body.appendChild(stations);
+        if (item.SPECIAL && item.SPECIAL !== '无') {
+            const note = document.createElement('div');
+            note.className = 'result-item-note';
+            note.textContent = item.SPECIAL;
+            body.appendChild(note);
+        }
+        card.append(header, body);
 
         // 点击整张卡片跳转详情
         card.addEventListener('click', () => showDetail(item));
@@ -1516,7 +1525,11 @@ function showDeleteResult(success, message) {
     
     deleteResultDiv.classList.remove('hidden', 'success', 'error');
     deleteResultDiv.classList.add(success ? 'success' : 'error');
-    deleteResultDiv.innerHTML = `<p><strong>${success ? '✓' : '✗'} ${message}</strong></p>`;
+    const paragraph = document.createElement('p');
+    const strong = document.createElement('strong');
+    strong.textContent = `${success ? '✓' : '✗'} ${message}`;
+    paragraph.appendChild(strong);
+    deleteResultDiv.replaceChildren(paragraph);
     
     setTimeout(() => {
         deleteResultDiv.classList.add('hidden');

@@ -243,6 +243,13 @@ document.addEventListener('DOMContentLoaded', () => {
     return el;
   }
 
+  function makeCardTextEl(tag, className, text) {
+    const el = document.createElement(tag);
+    if (className) el.className = className;
+    el.textContent = text == null ? '' : String(text);
+    return el;
+  }
+
   /**
    * 统一的「需要修正」条目，两类来源并列显示：
    *   1. 错误报告返还（TIMETABLE_REPORT.RESOLUTION = 'returned'）—— 带报告正文与管理员留言；
@@ -451,38 +458,50 @@ document.addEventListener('DOMContentLoaded', () => {
       card.dataset.tid = String(item.ID);
       card.style.animationDelay = `${idx * 0.05}s`;
 
-      card.innerHTML = `
-        <div class="result-item-header">
-          <span class="result-item-id">#${item.ID}</span>
-          <span class="result-item-route">${item.CITY} · ${item.WAY}</span>
-        </div>
-        <div class="result-item-body">
-          <div class="result-item-stations">
-            <span class="station-name">${item.START}</span>
-            <span class="station-arrow">↔</span>
-            <span class="station-name">${item.END}</span>
-          </div>
-          ${item.SPECIAL && item.SPECIAL !== '无' ? `<div class="result-item-note">${item.SPECIAL}</div>` : ''}
-          <div class="result-item-meta">
-            <span>执行: ${(!item.STARTTIME || item.STARTTIME === '1000-1-1') ? '未知执行时间' : item.STARTTIME}</span>
-            <span>写入: ${item.WRITETIME || '未知'}</span>
-            <span style="font-weight:600; ${
-              isRejected(item) ? 'color:var(--danger);' :
-              item.PASS == true ? 'color:var(--success);' :
-              'color:var(--warning);'
-            }">${
-              isRejected(item) ? '被驳回' :
-              item.PASS == true ? '已通过' :
-              '待审核'
-            }</span>
-          </div>
-        </div>
-        <div class="result-item-actions">
-          <hcw-button class="detail-btn" flat style="min-width:5rem; font-size:0.82rem;">查看详情</hcw-button>
-          <hcw-button class="edit-btn" flat style="min-width:5rem; font-size:0.82rem;">修改时刻表</hcw-button>
-          <hcw-button class="delete-btn" flat style="min-width:5rem; font-size:0.82rem; color:var(--danger);">删除</hcw-button>
-        </div>
-      `;
+      const header = document.createElement('div');
+      header.className = 'result-item-header';
+      const idEl = makeCardTextEl('span', 'result-item-id', `#${item.ID ?? ''}`);
+      const route = makeCardTextEl('span', 'result-item-route', `${item.CITY || ''} · ${item.WAY || ''}`);
+      header.append(idEl, route);
+      const body = document.createElement('div');
+      body.className = 'result-item-body';
+      const stations = document.createElement('div');
+      stations.className = 'result-item-stations';
+      stations.append(
+        makeCardTextEl('span', 'station-name', item.START || ''),
+        makeCardTextEl('span', 'station-arrow', '↔'),
+        makeCardTextEl('span', 'station-name', item.END || '')
+      );
+      body.appendChild(stations);
+      if (item.SPECIAL && item.SPECIAL !== '无') body.appendChild(makeCardTextEl('div', 'result-item-note', item.SPECIAL));
+      const meta = document.createElement('div');
+      meta.className = 'result-item-meta';
+      meta.append(
+        makeCardTextEl('span', '', `执行: ${(!item.STARTTIME || item.STARTTIME === '1000-1-1') ? '未知执行时间' : item.STARTTIME}`),
+        makeCardTextEl('span', '', `写入: ${item.WRITETIME || '未知'}`)
+      );
+      const status = makeCardTextEl('span', '', isRejected(item) ? '被驳回' : item.PASS == true ? '已通过' : '待审核');
+      status.style.fontWeight = '600';
+      status.style.color = isRejected(item) ? 'var(--danger)' : item.PASS == true ? 'var(--success)' : 'var(--warning)';
+      meta.appendChild(status);
+      body.appendChild(meta);
+      const actions = document.createElement('div');
+      actions.className = 'result-item-actions';
+      for (const [className, label, color] of [
+        ['detail-btn', '查看详情', ''],
+        ['edit-btn', '修改时刻表', ''],
+        ['delete-btn', '删除', 'var(--danger)']
+      ]) {
+        const button = document.createElement('hcw-button');
+        button.className = className;
+        button.setAttribute('flat', '');
+        button.style.minWidth = '5rem';
+        button.style.fontSize = '0.82rem';
+        if (color) button.style.color = color;
+        button.textContent = label;
+        actions.appendChild(button);
+      }
+      card.append(header, body, actions);
 
       // 查看详情按钮
       // from=mine 让详情页的「返回」按钮回到本页（详情页已合并为单页）
@@ -512,7 +531,7 @@ document.addEventListener('DOMContentLoaded', () => {
             method: 'DELETE',
             credentials: 'include',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ id: item.ID, writer: myEmail })
+            body: JSON.stringify({ id: item.ID })
           });
           const data = await res.json();
           if (data.success) {

@@ -151,9 +151,7 @@ async function emailp(email1,back){
     }
         else{
             msgout(email,emailmsg,1,email1+back+","+data.message);
-            input.key=data.value;
-            console.log(data.value);
-            console.log(input.key);
+            input.key=email1;
     }
 }
 }
@@ -164,9 +162,9 @@ function passinput(){
         judge.pass=0;
         msgout(pass,passmsg,0,'您没有注册权限');
     }
-    if(passin==input.key){
+    else if(passin.trim()){
         judge.pass=1;
-        msgout(pass,passmsg,1,'注册码正确');
+        msgout(pass,passmsg,1,'注册码将在提交时校验');
     }
     else{
         judge.pass=0;
@@ -242,10 +240,10 @@ async function refisterbtnclick(){
 
     const emaili=email.value;
     const passwordi=password.value;
-    registerGuard.run(() => writeD1(emaili, passwordi, token), registerbtn);
+    registerGuard.run(() => writeD1(emaili, passwordi, token, pass.value), registerbtn);
 }
 
-async function writeD1(email,password,token){
+async function writeD1(email,password,token,registrationCode){
     console.log('writeD1');
     // 记录用户同意（本地保存条款版本与时间）
     const consent=setConsent({ source:'register', email: email });
@@ -254,7 +252,8 @@ async function writeD1(email,password,token){
         password: password,
         agree: true,
         policyVersion: consent.version,
-        agreedAt: consent.time
+        agreedAt: consent.time,
+        registrationCode
     };
     // turnstileToken 只在启用并拿到 token 时带上
     if(token) body.turnstileToken=token;

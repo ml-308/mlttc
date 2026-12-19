@@ -3,6 +3,7 @@
 import { showMessage } from '/lib/ui/message.mjs';
 import { showConfirm, showDialog } from '/lib/ui/popup.mjs';
 import { createGuard } from '/lib/ui/guard.mjs';
+import { requireLoginForWrite } from '/src/auth-required.js';
 import { vehicleRequest } from '/lib/vehicle-api.mjs';
 import {
     FIELD_LABELS, VEHICLE_FIELDS, REQUIRED_FIELDS, DATE_FIELDS, MAX_SEARCH_LENGTH, MAX_IMPORT_ROWS,
@@ -637,8 +638,9 @@ function renderAddPreview(record) {
     return content;
 }
 
-function handleSubmit() {
+async function handleSubmit() {
     if (addGuard.busy) return;
+    if (!(await requireLoginForWrite())) return;
     const snapshot = collectVehicleRecord();
     const { record, errors } = validateVehicle(snapshot, powertrainConfig);
     if (errors.length) {
@@ -1581,8 +1583,9 @@ function showImportResult(message, kind) {
     setHidden(importEls.result, false);
 }
 
-importEls.confirm?.addEventListener('click', () => {
+importEls.confirm?.addEventListener('click', async () => {
     if (importGuard.busy || importEls.confirm.hasAttribute('disabled') || importState.errors.length) return;
+    if (!(await requireLoginForWrite())) return;
     const rows = importState.records;
     if (!rows.length || rows.length > MAX_IMPORT_ROWS) return;
     const items = rows.map(({ row, valid, ...record }) => record);

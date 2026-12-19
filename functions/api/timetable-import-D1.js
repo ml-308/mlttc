@@ -13,14 +13,7 @@
 //      一个请求就能写 20 行，沿用 write 的额度会立刻撞限。
 //   3. 批内查重 + 库内查重都在写入前完成，任何一处命中 → 409 且一行不写。
 //
-// ⚠️ 安全取舍（有意为之，不是遗漏）：
-//   本接口**不做 session / cookie 校验**，直接信任 body 里的 writer，
-//   与现有单条写入接口 /api/timetable-D1 的约定完全一致。
-//   理由：现有前端没有统一携带登录态的写入链路（写时刻表的页面历史上就是免登录提交，
-//   靠管理员在 /api/admin 侧审核 PASS 字段兜底），仓促在这里加鉴权会让前端整条提交链路失效，
-//   超出「新增批量接口」的改动范围。代价是：知道本接口的人可以把 WRITER 伪造成任意邮箱。
-//   风险缓解：PASS 一律写 0（待审核），必须经管理员审核才会对外可见。
-//   后续若要收紧，正确做法是在 auth.js 侧统一验证并同步改造单条接口，而不是只改这里。
+//   作者与写入时间从已验证会话和服务端时钟生成，不接受请求体中的身份字段。
 
 import { enforceRateLimit, LIMITS } from '../ratelimit.js';
 // 注意：本文件被 tools/import-api-test 用 Node 直接 import（不经 esbuild 打包），
@@ -28,6 +21,7 @@ import { enforceRateLimit, LIMITS } from '../ratelimit.js';
 // 与其它 functions 文件的无后缀写法不同，不要为了「统一风格」把它去掉。
 import { json, jsonError } from '../_lib/response.js';
 import { recomputeStats } from '../stats-helper.js';
+import { verifyToken, getCookie } from '../auth.js';
 
 // ─── 常量 ─────────────────────────────────────────────────────
 
@@ -249,6 +243,18 @@ export async function onRequest(context) {
 }
 
 export async function onRequestPost({ request, env }) {
+    const token = getCookie(request, 'auth_token');
+    if (!token) return jsonError('请先登录', 401);
+    let payload;
+    try {
+        payload = await verifyToken(token, env.JWT_SECRET);
+    } catch {
+        return jsonError('登录已过期', 401);
+    }
+    if (!payload.userId || !payload.email) return jsonError('无效的登录身份', 401);
+    const currentUser = await env.mlttcd.prepare('SELECT email FROM USER WHERE id = ?').bind(payload.userId).first();
+    if (!currentUser || currentUser.email !== payload.email) return jsonError('登录身份已失效', 401);
+
     // 频率限制：批量导入有独立额度（5 次/10 分钟），与单条写入的 write 桶互不影响
     const limited = await enforceRateLimit(request, env, LIMITS.import);
     if (limited) return limited;
@@ -272,9 +278,8 @@ export async function onRequestPost({ request, env }) {
         errors.push({ row: 0, field: 'items', message: `一次最多提交 ${MAX_ITEMS} 条时刻表` });
     }
 
-    // ----- writer / writetime -----
-    const writer = normalizeCommonString(body.writer, 'writer', '作者', errors);
-    const writetime = normalizeCommonString(body.writetime, 'writetime', '写入时间', errors);
+    const writer = String(payload.email).trim();
+    const writetime = new Date().toISOString();
 
     // ----- 逐条校验 -----
     const rows = [];

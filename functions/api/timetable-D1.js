@@ -25,6 +25,26 @@ import { enforceRateLimit, LIMITS } from '../ratelimit';
 import { recomputeStats } from '../stats-helper';
 import { json } from '../_lib/response';
 import { cleanParam } from '../_lib/params';
+import { verifyToken, getCookie } from '../auth';
+
+async function getWriteIdentity(request, env) {
+    const origin = request.headers.get('Origin');
+    if (origin && origin !== new URL(request.url).origin) {
+        return { error: json({ error: '请求来源无效' }, 403) };
+    }
+    const token = getCookie(request, 'auth_token');
+    if (!token) return { error: json({ error: '请先登录' }, 401) };
+    let payload;
+    try {
+        payload = await verifyToken(token, env.JWT_SECRET);
+    } catch {
+        return { error: json({ error: '登录已过期' }, 401) };
+    }
+    if (!payload.userId || !payload.email) return { error: json({ error: '无效的登录身份' }, 401) };
+    const currentUser = await env.mlttcd.prepare('SELECT id, email FROM USER WHERE id = ?').bind(payload.userId).first();
+    if (!currentUser || currentUser.email !== payload.email) return { error: json({ error: '登录身份已失效' }, 401) };
+    return { payload };
+}
 
 // 生成12位安全随机数字（字符串）
 function generate12DigitString() {
@@ -38,6 +58,10 @@ function generate12DigitString() {
 }
 
 export async function onRequestPost({ request, env }) {
+    const identity = await getWriteIdentity(request, env);
+    if (identity.error) return identity.error;
+    const { payload } = identity;
+
     // 频率限制：新增/修改都算写操作
     const limited = await enforceRateLimit(request, env, LIMITS.write);
     if (limited) return limited;
@@ -47,17 +71,12 @@ export async function onRequestPost({ request, env }) {
         return json({ error: '无效的请求数据' }, 400);
     }
 
-    let { id, city, way, start, end, special, time1, time2, etime, writetime, writer } = body;
+    let { id, city, way, start, end, special, time1, time2, etime } = body;
+    let writer = payload.email;
+    const writetime = new Date().toISOString();
 
     // ─── 更新模式（id 存在时）─────────────────────────
     if (id) {
-        if (!writer || typeof writer !== 'string' || writer.trim().length === 0) {
-            return json({ error: '作者不能为空' }, 400);
-        }
-        if (!writetime || typeof writetime !== 'string' || writetime.trim().length === 0) {
-            return json({ error: '写入时间不能为空' }, 400);
-        }
-
         // 动态构建 UPDATE SET 子句
         const sets = [];
         const params = [];
@@ -300,18 +319,22 @@ export async function onRequestGet({request,env}){
 
             console.log("按 ID 查询");
             try {
-                const row = await env.mlttcd.prepare(
-                    `SELECT t.*, u.NAME as WRITER_NAME
+            const row = await env.mlttcd.prepare(
+                `SELECT t.ID, t.CITY, t.WAY, t.START, t."END", t.SPECIAL, t.TIMEONE, t.TIMETWO, t.STARTTIME, t.WRITETIME, u.NAME as WRITER_NAME
                      FROM TIMETABLE t
                      LEFT JOIN USER u ON u.EMAIL = t.WRITER
-                     WHERE t.ID = ?`
+                     WHERE t.ID = ? AND t.PASS = 1`
                 ).bind(cleanId).first();
 
                 if (!row) {
-                    return json({
-                        success: false,
-                        message: '未找到该记录'
-                    }, 404);
+                    const identity = await getWriteIdentity(request, env);
+                    if (identity.error) return json({ success: false, message: '未找到该记录' }, 404);
+                    const privateRow = await env.mlttcd.prepare(
+                        `SELECT t.ID, t.CITY, t.WAY, t.START, t."END", t.SPECIAL, t.TIMEONE, t.TIMETWO, t.STARTTIME, t.WRITETIME, t.PASSER, t.PASS, t.BACK, u.NAME as WRITER_NAME
+                         FROM TIMETABLE t LEFT JOIN USER u ON u.EMAIL = t.WRITER WHERE t.ID = ? AND (t.WRITER = ? OR ? = 1)`
+                    ).bind(cleanId, identity.payload.email, identity.isAdmin ? 1 : 0).first();
+                    if (!privateRow) return json({ success: false, message: '未找到该记录' }, 404);
+                    return json({ success: true, data: privateRow }, 200);
                 }
 
                 return json({
@@ -319,7 +342,7 @@ export async function onRequestGet({request,env}){
                     data: row
                 }, 200);
             } catch (err) {
-                console.error('ID 查询错误:', err);
+                    console.error('ID 查询错误:', err);
                 return json({ error: '服务器内部错误' }, 500);
             }
         }
@@ -329,14 +352,26 @@ export async function onRequestGet({request,env}){
         if (writer) {
             const cleanWriter = cleanParam(writer, 100);
             if (cleanWriter) {
-                console.log("按作者查询:", cleanWriter);
+                const token = getCookie(request, 'auth_token');
+                let payload;
+                try {
+                    if (!token) throw new Error('unauthenticated');
+                    payload = await verifyToken(token, env.JWT_SECRET);
+                } catch {
+                    return json({ error: '请先登录' }, 401);
+                }
+                if (String(payload.email).toLowerCase() !== cleanWriter.toLowerCase()) {
+                    return json({ error: '无权查看此列表' }, 403);
+                }
+                const currentUser = await env.mlttcd.prepare('SELECT id, email FROM USER WHERE id = ?').bind(payload.userId).first();
+                if (!currentUser || currentUser.email !== payload.email) return json({ error: '登录已失效' }, 401);
                 try {
                     const { results } = await env.mlttcd.prepare(
-                        `SELECT t.*, u.NAME as WRITER_NAME
+                        `SELECT t.ID, t.CITY, t.WAY, t.START, t."END", t.SPECIAL, t.TIMEONE, t.TIMETWO, t.STARTTIME, t.WRITETIME, t.PASSER, t.PASS, t.BACK, u.NAME as WRITER_NAME
                          FROM TIMETABLE t
                          LEFT JOIN USER u ON u.EMAIL = t.WRITER
-                         WHERE t.WRITER = ? ORDER BY t.WRITETIME DESC`
-                    ).bind(cleanWriter).all();
+                         WHERE t.WRITER = ? ORDER BY t.WRITETIME DESC LIMIT 200`
+                    ).bind(payload.email).all();
 
                     return json({
                         success: true,
@@ -353,7 +388,7 @@ export async function onRequestGet({request,env}){
         const q = url.searchParams.get('q');
         if (city || way || q) {
             // 支持按城市、线路或通用关键词搜索
-            let query = 'SELECT t.*, u.NAME as WRITER_NAME FROM TIMETABLE t LEFT JOIN USER u ON u.EMAIL = t.WRITER WHERE t.PASS=1 AND';
+            let query = 'SELECT t.ID, t.CITY, t.WAY, t.START, t."END", t.SPECIAL, t.TIMEONE, t.TIMETWO, t.STARTTIME, u.NAME as WRITER_NAME FROM TIMETABLE t LEFT JOIN USER u ON u.EMAIL = t.WRITER WHERE t.PASS=1 AND';
             const params = [];
             const conditions = [];
             const orGroups = []; // 用于 OR 分组
@@ -411,7 +446,6 @@ export async function onRequestGet({request,env}){
 
             query += ' LIMIT 200';
 
-            console.log("组合查询:", query, params);
             try {
                 const { results } = await env.mlttcd.prepare(query).bind(...params).all();
 
@@ -428,7 +462,7 @@ export async function onRequestGet({request,env}){
                 }, 200);
             } catch (err) {
                 console.error('模糊查询错误:', err);
-                return json({ error: '服务器内部错误' ,debug:err.stack,message:err.message}, 500);
+                return json({ error: '服务器内部错误' }, 500);
             }
         }
 
@@ -437,7 +471,7 @@ export async function onRequestGet({request,env}){
         if (list === 'all') {
             console.log("列出所有线路");
             try {
-                const listQuery = 'SELECT DISTINCT CITY, WAY FROM TIMETABLE ORDER BY CITY, WAY';
+                const listQuery = 'SELECT DISTINCT CITY, WAY FROM TIMETABLE WHERE PASS = 1 ORDER BY CITY, WAY';
                 const { results } = await env.mlttcd.prepare(listQuery).all();
 
                 return json({
@@ -446,7 +480,7 @@ export async function onRequestGet({request,env}){
                 }, 200);
             } catch (err) {
                 console.error('列出线路错误:', err);
-                return json({ error: '服务器内部错误' ,debug:err.stack,message:err.message}, 500);
+                return json({ error: '服务器内部错误' }, 500);
             }
         }
 
@@ -456,9 +490,7 @@ export async function onRequestGet({request,env}){
         }, 400);
     } catch (err) {
         return json({
-            error: '服务器内部错误',
-            debug: err.stack,        // 保留调试信息，定位其他潜在问题后建议移除
-            message: err.message
+            error: '服务器内部错误'
         }, 500);
     }
 }
@@ -466,6 +498,9 @@ export async function onRequestGet({request,env}){
 // ─── 删除时刻表 ─────────────────────────────────────────────
 export async function onRequestDelete({ request, env }) {
     try {
+        const identity = await getWriteIdentity(request, env);
+        if (identity.error) return identity.error;
+        const { payload } = identity;
         // 频率限制：删除
         const limited = await enforceRateLimit(request, env, LIMITS.remove);
         if (limited) return limited;
@@ -475,8 +510,9 @@ export async function onRequestDelete({ request, env }) {
             return json({ error: '无效的请求数据' }, 400);
         }
 
-        const { id, writer } = body;
-        if (!id || !writer) {
+        const { id } = body;
+        const writer = payload.email;
+        if (!id) {
             return json({ error: '参数不完整' }, 400);
         }
 
@@ -493,9 +529,6 @@ export async function onRequestDelete({ request, env }) {
             return json({ error: '无权删除此记录' }, 403);
         }
 
-        await env.mlttcd.prepare('DELETE FROM TIMETABLE WHERE ID = ? AND WRITER = ?')
-            .bind(id, writer).run();
-
         // ─── 同步删除这条时刻表的错误报告 ──────────────────────
         // 时刻表没了，挂在它上面的报告就是没有主体的孤儿记录；最常见的路径正是
         // 「管理员把报告返还写入者 → 作者直接删除这条时刻表」，此时报告若留在库里，
@@ -503,11 +536,16 @@ export async function onRequestDelete({ request, env }) {
         // 删掉整条 TID 的报告（不论 open 还是已处理），与时刻表同生共死。
         // ⚠️ 独立 try/catch：TIMETABLE_REPORT 尚未创建时不能让「删除时刻表」失败。
         try {
-            await env.mlttcd.prepare(
-                'DELETE FROM TIMETABLE_REPORT WHERE TID = ?'
-            ).bind(id).run();
+            const [, deleteResult] = await env.mlttcd.batch([
+                env.mlttcd.prepare('DELETE FROM TIMETABLE_REPORT WHERE TID = ? AND EXISTS (SELECT 1 FROM TIMETABLE WHERE ID = ? AND WRITER = ?)').bind(id, id, writer),
+                env.mlttcd.prepare('DELETE FROM TIMETABLE WHERE ID = ? AND WRITER = ?').bind(id, writer)
+            ]);
+            if (!deleteResult?.meta || deleteResult.meta.changes === 0) {
+                return json({ error: '记录不存在或无权删除' }, 404);
+            }
         } catch (reportErr) {
-            console.warn('同步删除错误报告失败（TIMETABLE_REPORT 可能尚未创建）:', reportErr);
+            console.error('同步删除错误报告失败:', reportErr);
+            return json({ error: '删除失败' }, 500);
         }
 
         // 维护首页统计（线路 -1、城市回收），失败不影响主流程

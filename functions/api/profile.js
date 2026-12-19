@@ -115,16 +115,13 @@ export async function onRequestGet({ request, env }) {
       roleLabel: role.label
     }), {
       status: 200,
-      headers: { 'Content-Type': 'application/json' }
+      headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
     });
     return setCorsHeaders(response);
   } catch (err) {
-    // 调试用：返回详细错误，定位问题后请移除 debug 字段
     const response = new Response(JSON.stringify({
-      error: '服务器错误',
-      debug: err.stack,
-      message: err.message
-    }), { status: 500 });
+      error: '服务器错误'
+    }), { status: 500, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
     return setCorsHeaders(response);
   }
 }

@@ -74,6 +74,8 @@ export async function verifyToken(token, secret) {
   if (parts.length !== 3) throw new Error('Token 格式无效');
 
   const [headerEncoded, payloadEncoded, signatureEncoded] = parts;
+  const header = JSON.parse(atob(headerEncoded));
+  if (header.alg !== 'HS256' || header.typ !== 'JWT') throw new Error('Token 算法无效');
   const data = headerEncoded + '.' + payloadEncoded;
 
   const key = await crypto.subtle.importKey(
@@ -92,7 +94,7 @@ export async function verifyToken(token, secret) {
   const payload = JSON.parse(atob(payloadEncoded));
 
   // 检查过期
-  if (payload.exp && Date.now() / 1000 > payload.exp) {
+  if (!Number.isFinite(payload.exp) || Date.now() / 1000 >= payload.exp) {
     throw new Error('Token 已过期');
   }
 
@@ -131,8 +133,8 @@ export function setAuthCookie(response, token, { persistent = true } = {}) {
   response.headers.set(
     'Set-Cookie',
     persistent
-      ? `auth_token=${token}; HttpOnly; Secure; SameSite=None; Path=/; Max-Age=2592000`
-      : `auth_token=${token}; HttpOnly; Secure; SameSite=None; Path=/`
+      ? `auth_token=${token}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=2592000`
+      : `auth_token=${token}; HttpOnly; Secure; SameSite=Lax; Path=/`
   );
 }
 
@@ -163,6 +165,6 @@ export function setUserNameCookie(response, name, { persistent = true } = {}) {
 export function clearAuthCookie(response) {
   response.headers.set(
     'Set-Cookie',
-    `auth_token=; HttpOnly; Secure; SameSite=None; Path=/; Max-Age=0`
+    `auth_token=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0`
   );
 }

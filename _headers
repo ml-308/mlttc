@@ -9,6 +9,12 @@
 #   要彻底解决，把该项改回「Respect Existing Headers」；
 #   在此之前，HTML 里的脚本引用请带 ?v=<版本号>（见 tower-defense.html）。
 
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: DENY
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+
 /src/*
   Cache-Control: public, max-age=0, must-revalidate
 

@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="color-scheme" content="light dark">
+    <meta name="theme-color" content="#0b0b0b">
+    <meta name="description" content="MLTTC 安全入口：登录、注册、公开查询与工具入口">
+    <title>MLTTC · 安全入口</title>
+    <link rel="icon" href="/favicon.ico" sizes="any">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <link rel="stylesheet" href="/style/entry.css">
+    <script src="/src/pages/main.js" type="module"></script>
+    <script src="/lib/ui/init.mjs" type="module"></script>
+    <script src="/lib/ui/popup.mjs" type="module"></script>
+    <script src="/src/auth-header.js" type="module"></script>
+    <script src="/src/pages/entry.js" type="module"></script>
+</head>
+<body class="entry-page">
+    <a class="skip-link" href="#entry-main">跳到主要内容</a>
+
+    <hcw-body-header class="entry-header">
+        <div class="logo-area">
+            <div class="logo-text">MLTTC</div>
+        </div>
+        <p class="entry-header-note" hidden-on-mobile>公益时刻表与实用工具</p>
+        <div class="entry-header-tools">
+            <hcw-button id="themeToggleBtn" flat icon large aria-label="切换主题">🌙</hcw-button>
+        </div>
+    </hcw-body-header>
+
+    <main id="entry-main" class="entry-shell" tabindex="-1">
+        <section class="entry-intro" aria-labelledby="entry-title">
+            <div class="entry-intro-copy">
+                <p class="entry-eyebrow"><span class="entry-eyebrow-dot" aria-hidden="true"></span>安全入口 · MLTTC</p>
+                <h1 id="entry-title">先确认安全，<br><span>再出发。</span></h1>
+                <p class="entry-lede">登录后可以参与时刻表与车辆资料共建。没有账号也可以直接查询公开数据，工具与游戏同样随时可用。</p>
+            </div>
+            <div class="entry-intro-mark" aria-hidden="true">
+                <span>01</span>
+                <i></i>
+                <span>MLTTC</span>
+            </div>
+        </section>
+
+        <div class="entry-layout">
+            <section class="entry-panel entry-panel--account" aria-labelledby="account-title">
+                <div class="entry-panel-heading">
+                    <p class="entry-kicker">账户入口</p>
+                    <span class="entry-index" aria-hidden="true">A</span>
+                </div>
+                <h2 id="account-title">加入共建</h2>
+                <p class="entry-panel-copy">登录后可以提交、修改和导入资料。注册需要邀请码，已有账号可以直接登录。</p>
+                <div class="entry-account-actions">
+                    <hcw-button id="globalLoginBtn" primary large>登录</hcw-button>
+                    <a hcw-button large href="/register.html">注册账户</a>
+                </div>
+                <p class="entry-helper"><span aria-hidden="true">↳</span> 登录与注册都会经过 Cloudflare 人机验证</p>
+            </section>
+
+            <section class="entry-panel entry-panel--continue" aria-labelledby="continue-title">
+                <div class="entry-panel-heading">
+                    <p class="entry-kicker">继续浏览</p>
+                    <span class="entry-index" aria-hidden="true">B</span>
+                </div>
+                <h2 id="continue-title">选择你要去的地方</h2>
+                <p class="entry-panel-copy">进入主站前请完成一次安全检测。公开查询和工具入口不要求登录。</p>
+
+                <div class="entry-security" aria-labelledby="security-title">
+                    <div class="entry-security-heading">
+                        <span class="entry-security-icon" aria-hidden="true">✓</span>
+                        <div>
+                            <h3 id="security-title">安全检测</h3>
+                            <p id="entryStatus" role="status" aria-live="polite">正在加载验证组件…</p>
+                        </div>
+                    </div>
+                    <div id="entryTurnstile" class="entry-turnstile" aria-label="Cloudflare 人机验证"></div>
+                </div>
+
+                <hcw-button id="enterMainBtn" class="entry-main-action" primary large disabled>通过检测，进入主站</hcw-button>
+
+                <div class="entry-public-links" aria-label="公开入口">
+                    <a hcw-button class="entry-public-link" href="/timetable.html?tab=search">
+                        <span class="entry-link-icon" aria-hidden="true">⌕</span>
+                        <span><strong>无账号？进入查询</strong><small>直接查询公开时刻表</small></span>
+                        <span class="entry-link-arrow" aria-hidden="true">↗</span>
+                    </a>
+                    <a hcw-button class="entry-public-link" href="/tools.html">
+                        <span class="entry-link-icon" aria-hidden="true">✦</span>
+                        <span><strong>工具与游戏</strong><small>文本工具、小游戏和实用功能</small></span>
+                        <span class="entry-link-arrow" aria-hidden="true">↗</span>
+                    </a>
+                </div>
+            </section>
+        </div>
+
+        <section class="entry-footnote" aria-label="使用说明">
+            <span class="entry-footnote-mark" aria-hidden="true">i</span>
+            <p>公开查询保持可用；时刻表和车辆资料的写入、修改与导入操作必须登录。遇到问题可以从主站反馈。</p>
+        </section>
+    </main>
+
+    <hcw-body-footer class="entry-footer">
+        <span slot="content">MLTTC · 公益时刻表 · <a href="/legal.html">用户协议与隐私政策</a></span>
+    </hcw-body-footer>
+
+    <div id="globalLoginModal" class="modal" style="align-items: center; display: none;" role="dialog" aria-modal="true" aria-label="登录系统">
+        <div hcw-modal>
+            <div hcw-modal-title>
+                <h3>登录系统</h3>
+                <hcw-button tp icon id="closeModalBtn" aria-label="关闭登录弹窗">&times;</hcw-button>
+            </div>
+            <div hcw-modal-body>
+                <hcw-input primary label="用户名" type="text" id="username" placeholder="邮箱/昵称" autocomplete="off" required></hcw-input>
+                <hcw-input label="密码" type="password" id="password" placeholder="请输入密码" required></hcw-input>
+                <div id="ErrorLogin" class="error-msg" role="alert" aria-live="polite">
+                    <p>用户名或密码错误，请重新输入</p>
+                </div>
+                <hcw-button primary large id="login-btn" type="submit">登 录</hcw-button>
+                <hcw-button id="RegisterBtn" large href="/register.html">注册账户</hcw-button>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
