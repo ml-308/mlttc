@@ -13,7 +13,6 @@
 //      曾经把键写成 'STATION'，导致站长永远被判定为普通用户
 //   2. setCorsHeaders 只放行 https://mlttc.bond —— 需要携带 Cookie，不能用 *
 import { verifyToken, clearAuthCookie } from '../auth';
-import { requireEntryVerification } from '../_lib/entry-verification.js';
 
 // 安全版本的 getCookie（修复原版缺陷）
 function safeGetCookie(request, name) {
@@ -68,8 +67,6 @@ function parseRole(adm) {
 }
 
 export async function onRequestGet({ request, env }) {
-  const gate = await requireEntryVerification(request, env);
-  if (!gate.ok) return gate.response;
   try {
     // 不做 KV 限流：本接口是纯读，每请求一次 KV 读写会先撞到「写 1000/天」的免费额度；
     // 滥用由 Cloudflare 面板的 WAF 规则挡。

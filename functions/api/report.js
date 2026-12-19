@@ -45,7 +45,6 @@
 import { verifyToken, getCookie, clearAuthCookie } from '../auth';
 import { enforceRateLimit, LIMITS } from '../ratelimit';
 import { json, jsonError } from '../_lib/response';
-import { requireEntryVerification } from '../_lib/entry-verification.js';
 
 /** 内容长度上限（字） */
 const MAX_CONTENT_LEN = 500;
@@ -152,8 +151,6 @@ export async function onRequestPost({ request, env }) {
 // 契约、出参与降级策略见文件头「GET ?mine=1」一节
 // ────────────────────────────────────────────────────────────────
 export async function onRequestGet({ request, env }) {
-  const gate = await requireEntryVerification(request, env);
-  if (!gate.ok) return gate.response;
   try {
     // 频率限制：读路径已移除（省 KV 写额度）
     // 原因：enforceRateLimit() 每次调用 = 1 次 KV 读 + 1 次 KV 写，而 KV 免费额度的写只有

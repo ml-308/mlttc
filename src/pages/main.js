@@ -21,7 +21,6 @@ import { showMessage } from '/lib/ui/message.mjs';
 import { createGuard } from '/lib/ui/guard.mjs';
 // 与 /src/auth-header.js 共用同一模块实例，条款版本号只在这里维护一份
 import { CONSENT_VERSION } from '/src/consent.js';
-import { TURNSTILE_SITE_KEY } from '/src/config.js';
 
 /** 登录防重复提交：连点会发出多个登录请求，容易撞上服务端的登录限流 */
 const loginGuard = createGuard('正在登录，请稍候…');
@@ -87,9 +86,8 @@ function loginshow() {
   const loginBtn = document.getElementById('globalLoginBtn');
   if (modal) modal.style.display = 'flex';
   if (loginBtn) loginBtn.style.display = 'none';
-  // 打开时补齐同意区（幂等），site key 非空时顺手挂载人机验证组件
+  // 打开时补齐同意区（幂等）
   mountLoginConsent();
-  void ensureTurnstileWidget();
 }
 
 function closeLogin() {
@@ -99,7 +97,7 @@ function closeLogin() {
   if (loginBtn) loginBtn.style.display = 'inline-block';
 }
 
-// ============ 登录框增强：政策同意 / cookie 同意 / 人机验证 ============
+// ============ 登录框增强：政策同意 / cookie 同意 ============
 // 21 个页面共用同一份 #globalLoginModal 的 HTML，所以这里全部运行时注入，不改任何 HTML 文件。
 
 /** 登录框「已同意用户协议与隐私政策」记录（版本号 + 时间） */
@@ -108,14 +106,6 @@ const LOGIN_CONSENT_KEY = 'mlttc-login-consent';
 const LOGIN_REMEMBER_KEY = 'mlttc-login-remember';
 /** 政策版本号，与 /src/consent.js 的 CONSENT_VERSION 同源；条款更新时旧记录自动失效 */
 const LOGIN_POLICY_VERSION = CONSENT_VERSION;
-/** Turnstile 显式渲染模式脚本地址 */
-const TURNSTILE_SCRIPT_URL = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
-
-/** Turnstile 运行态：脚本加载 Promise / 组件实例 id / 最近一次拿到的 token / 等待 token 的回调 */
-let turnstileScriptPromise = null;
-let turnstileWidgetId = null;
-let turnstileToken = '';
-let turnstileWaiters = [];
 
 /**
  * 读取登录框的政策同意记录
@@ -167,114 +157,6 @@ function saveRememberPref(remember) {
   }
 }
 
-/** 动态加载 Turnstile 脚本（只加载一次）；失败或超时进入 reject，由调用方降级提示 */
-function loadTurnstileScript() {
-  if (window.turnstile) return Promise.resolve(window.turnstile);
-  if (turnstileScriptPromise) return turnstileScriptPromise;
-  turnstileScriptPromise = new Promise((resolve, reject) => {
-    const script = document.createElement('script');
-    script.src = TURNSTILE_SCRIPT_URL;
-    script.async = true;
-    script.defer = true;
-    // 15 秒还没加载出来就降级，避免用户点了登录一直卡着没反应
-    const timer = setTimeout(() => reject(new Error('turnstile-script-timeout')), 15000);
-    script.onload = () => { clearTimeout(timer); resolve(window.turnstile); };
-    script.onerror = () => { clearTimeout(timer); reject(new Error('turnstile-script-error')); };
-    document.head.appendChild(script);
-  }).catch((err) => {
-    turnstileScriptPromise = null; // 允许下次重试
-    throw err;
-  });
-  return turnstileScriptPromise;
-}
-
-/** 把 widget 渲染进指定容器（同一页面只渲染一次） */
-async function renderTurnstile(container) {
-  if (turnstileWidgetId !== null) return turnstileWidgetId;
-  const turnstile = await loadTurnstileScript();
-  if (!turnstile || typeof turnstile.render !== 'function') throw new Error('turnstile-unavailable');
-  turnstileWidgetId = turnstile.render(container, {
-    sitekey: TURNSTILE_SITE_KEY,
-    // 验证通过 → 记下 token；过期或出错 → 清空，等待用户重新验证
-    callback: (token) => { turnstileToken = token; flushTurnstileWaiters(token); },
-    'expired-callback': () => { turnstileToken = ''; },
-    'error-callback': () => { turnstileToken = ''; flushTurnstileWaiters(''); }
-  });
-  return turnstileWidgetId;
-}
-
-/** 唤醒所有等待 token 的回调 */
-function flushTurnstileWaiters(token) {
-  const waiters = turnstileWaiters;
-  turnstileWaiters = [];
-  waiters.forEach((fn) => fn(token));
-}
-
-/** 等 widget 回调产出 token，超时返回空串 */
-function waitForTurnstileToken(timeout) {
-  return new Promise((resolve) => {
-    const waiter = (token) => {
-      clearTimeout(timer);
-      resolve(typeof token === 'string' ? token : '');
-    };
-    const timer = setTimeout(() => {
-      turnstileWaiters = turnstileWaiters.filter((fn) => fn !== waiter);
-      resolve('');
-    }, timeout);
-    turnstileWaiters.push(waiter);
-  });
-}
-
-/**
- * 确保 Turnstile 已就绪
- * site key 留空时直接返回 true 且什么都不做（不加载脚本、不渲染、不留空白框）
- */
-async function ensureTurnstileWidget() {
-  if (!TURNSTILE_SITE_KEY) return true;
-  if (turnstileWidgetId !== null) return true;
-  const container = document.getElementById('loginTurnstile');
-  if (!container) return false;
-  try {
-    await renderTurnstile(container);
-    return turnstileWidgetId !== null;
-  } catch {
-    // 加载失败要明确告诉用户，不能静默卡住
-    showMessage('人机验证加载失败，请检查网络后重试', true);
-    return false;
-  }
-}
-
-/** 取当前有效 token；没有就等回调，最多 8 秒 */
-async function getTurnstileToken() {
-  if (!TURNSTILE_SITE_KEY) return '';
-  if (turnstileToken) return turnstileToken;
-  if (window.turnstile && turnstileWidgetId !== null) {
-    try {
-      const token = window.turnstile.getResponse(turnstileWidgetId);
-      if (token) {
-        turnstileToken = token;
-        return token;
-      }
-    } catch {
-      // 拿不到就走等待回调
-    }
-  }
-  return waitForTurnstileToken(8000);
-}
-
-/** 重置 widget：token 是一次性的，登录失败后不 reset 就会一直失败 */
-function resetTurnstile() {
-  turnstileToken = '';
-  turnstileWaiters = [];
-  if (window.turnstile && turnstileWidgetId !== null) {
-    try {
-      window.turnstile.reset(turnstileWidgetId);
-    } catch {
-      // 忽略
-    }
-  }
-}
-
 /**
  * 移除 consent.js 注入的被动同意文案（「继续登录即表示你已同意…」）。
  * 它与本文件的主动勾选语义冲突，由 .auth-extras 的主人单向清理；
@@ -286,7 +168,7 @@ function removePassiveLoginNotice(modal) {
 }
 
 /**
- * 向 #globalLoginModal 注入同意区（政策勾选 + cookie 同意 + Turnstile 容器）
+ * 向 #globalLoginModal 注入同意区（政策勾选 + cookie 同意）
  * 幂等：已注入过就只同步勾选状态，不会叠加第二块。
  * @returns {HTMLElement|null} 注入的容器
  */
@@ -326,7 +208,6 @@ function mountLoginConsent() {
         <span>同意使用 cookie 保持登录状态（不勾选则关闭浏览器后需重新登录）</span>
       </label>
     </div>
-    <div class="auth-turnstile" id="loginTurnstile"></div>
     <div class="auth-divider"><span>或</span></div>
     <hcw-button class="auth-github-btn" flat>使用 GitHub 登录 / 注册</hcw-button>
   `;
@@ -386,7 +267,6 @@ function mountLoginConsent() {
 
 async function login(e) {
   e.preventDefault();
-  // 后面要等 Turnstile，await 之后 e.currentTarget 已被浏览器清空，所以先存下来
   const submitBtn = e.currentTarget;
   const email = document.getElementById('username')?.value.trim();
   const password = document.getElementById('password')?.value;
@@ -412,26 +292,13 @@ async function login(e) {
   const rememberCookie = rememberBox ? rememberBox.checked : true;
   saveRememberPref(rememberCookie);
 
-  // ③ 人机验证：site key 留空时整段跳过（不加载脚本、不渲染、不传 turnstileToken）
-  let token = '';
-  if (TURNSTILE_SITE_KEY) {
-    if (!(await ensureTurnstileWidget())) return; // 加载失败已在 ensure 里提示
-    token = await getTurnstileToken();
-    if (!token) {
-      showMessage('人机验证未通过，请稍后重试', true);
-      resetTurnstile();
-      return;
-    }
-  }
-
-  loginGuard.run(() => loginread(email, password, { rememberCookie, turnstileToken: token }), submitBtn);
+  loginGuard.run(() => loginread(email, password, { rememberCookie }), submitBtn);
 }
 
 async function loginread(email, password, opts = {}) {
   try {
-    // 请求体：rememberCookie 一定带上；turnstileToken 只在启用并拿到 token 时带上
+    // 请求体：rememberCookie 一定带上
     const body = { email, password, rememberCookie: opts.rememberCookie !== false };
-    if (opts.turnstileToken) body.turnstileToken = opts.turnstileToken;
 
     const res = await fetch('/api/login-D1', {
       method: 'POST',
@@ -441,19 +308,15 @@ async function loginread(email, password, opts = {}) {
     });
     const data = await res.json();
     if (!res.ok || !data.success) {
-      // 失败（含人机验证未通过）：token 已被服务端消费，必须 reset 才能再验证
-      resetTurnstile();
       showMessage(data.message || '登录失败', true);
       return;
     }
     // 登录成功：写入同意记录（版本号 + 时间），下次打开登录框自动预勾选
     saveLoginConsent();
-    resetTurnstile();
     showMessage('登录成功', false);
     // 登录成功，获取用户信息并更新界面
     await updateUIAfterLogin();
   } catch (err) {
-    resetTurnstile();
     showMessage('网络错误', true);
   }
 }

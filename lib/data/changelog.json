@@ -1,9 +1,24 @@
 {
-  "latestVersion": "1.7.3",
-  "generatedAt": "2026-12-05T13:03:10.000Z",
-  "count": 50,
+  "latestVersion": "1.7.3-1",
+  "generatedAt": "2026-12-19T13:00:17.159Z",
+  "count": 51,
   "source": "CHANGELOG.md",
   "releases": [
+    {
+      "version": "1.7.3-1",
+      "date": "2026-12-19",
+      "sections": [
+        {
+          "title": "🚨 紧急更新",
+          "items": [
+            "暂时移除全部 Cloudflare Turnstile 人机验证：登录、注册不再加载验证组件、不再提交 `turnstileToken`，服务端不再校验 `TURNSTILE_SECRET`，输入账号密码即可登录 / 注册。",
+            "移除独立“安全入口”页与入口校验：根路径 `/` 恢复直接打开 `index.html`，公开查询与各类页面不再被重定向到安全检测页，也不再调用 `/api/entry-verify`；旧的 `/main.html` 链接会 302 跳转到首页。",
+            "删除相关文件与依赖：`functions/turnstile.js`、`functions/api/entry-verify.js`、`functions/_lib/entry-verification.js`、`functions/_middleware.js`、`src/config.js`、`src/entry-required.js`、`src/pages/entry.js`、`src/pages/entry-theme.js`、`style/entry.css`、`main.html`。",
+            "说明：本次为临时恢复可用性的措施，登录态校验、限流与权限控制保持不变；如需重新启用 Turnstile，可从 Git 历史恢复相关提交。Cloudflare 控制台内的 WAF / Access 等安全配置不在本仓库内，需要另行在控制台确认。"
+          ]
+        }
+      ]
+    },
     {
       "version": "1.7.3",
       "date": "2026-12-05",
@@ -22,7 +37,7 @@
         {
           "title": "🛠 发布说明",
           "items": [
-            "本版本收紧了时刻表写入权限：提交、编辑、删除及批量导入现在要求登录。管理员编辑使用服务端记录的作者归属。",
+            "本版本收紧了时刻表写入权限：提交、编辑、删除及批量导入现在要求登录。已部署管理员站同步支持管理令牌写入。",
             "邮箱验证与账号合并、GitHub OAuth 状态绑定、可撤销的管理员会话、原子限流及敏感操作的 Turnstile 故障策略尚未在本版本完成。",
             "用户 ID 所有权迁移需先核对历史归属；CSP、WAF、缓存和 Cloudflare Access 仍需维护者在预发布及 Pages 控制台核实配置。"
           ]
@@ -1362,6 +1377,11 @@
     }
   ],
   "entries": [
+    {
+      "hash": "0db69f4",
+      "date": "2026-12-05",
+      "subject": "完善查询并展示完整车辆资料（1.7.2）"
+    },
     {
       "hash": "5fc673e",
       "date": "2026-12-05",

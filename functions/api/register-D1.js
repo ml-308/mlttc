@@ -4,14 +4,13 @@
 //        → 200 {success:true} / 409 {success:false, message:'邮箱已存在'} / 400 缺参
 //   POST /api/register-D1             注册新用户
 //        body { email, password, agree, policyVersion, agreedAt,
-//               turnstileToken?, rememberCookie? }
+//               registrationCode, rememberCookie? }
 //        → 201 成功（并写入 auth_token 登录 Cookie）/ 400 未同意条款、参数缺失、
-//          邮箱格式错误、人机验证未通过 / 409 邮箱已注册
-//        turnstileToken 可选：配置了 TURNSTILE_SECRET 时由 Turnstile 拦截（见 ../turnstile）
+//          邮箱格式错误 / 409 邮箱已注册
 //        rememberCookie 可选，缺省 true：true = 30 天持久化 Cookie，false = 会话 Cookie
 //
 // 调用方：src/pages/register.js；依赖：env.mlttcd（USER 表）、
-//         env.JWT_SECRET、env.TURNSTILE_SECRET（可选）
+//         env.JWT_SECRET
 // 关键约束：
 //   1. agree 必须严格等于 true —— 服务端强制校验，防止绕过前端直接注册
 //   2. 用户 ID 为 12 位随机数字，循环重试直到不撞库
@@ -27,10 +26,8 @@
 // 语义都要保留（理由见 onRequestPost 内注释）。
 
 import { enforceRateLimit, LIMITS } from '../ratelimit';
-import { verifyTurnstile } from '../turnstile';
 import { signToken, setAuthCookie, setUserNameCookie } from '../auth';
-import { json, jsonError } from '../_lib/response';
-import { requireEntryVerification } from '../_lib/entry-verification.js';
+import { json } from '../_lib/response';
 
 // 生成12位安全随机数字字符串
 function generate12DigitString() {
@@ -72,8 +69,6 @@ async function hashPassword(password) {
 
 // 检查邮箱是否已注册（GET 请求）
 export async function onRequestGet({ request, env }) {
-  const gate = await requireEntryVerification(request, env);
-  if (!gate.ok) return gate.response;
   // 频率限制：防止被批量探测「哪些邮箱已注册」
   const limited = await enforceRateLimit(request, env, LIMITS.emailCheck);
   if (limited) return limited;
@@ -141,14 +136,6 @@ export async function onRequestPost({ request, env }) {
     const allowedCode = await env.mlttckv.get(email.trim().toLowerCase());
     if (allowedCode === null || allowedCode !== registrationCode.trim()) {
       return json({ success: false, message: '注册码错误或邮箱未获准注册' }, 400);
-    }
-
-    // 人机验证：放在写库之前拦截（未配置 TURNSTILE_SECRET 时 skipped:true → 放行）
-    const turnstile = await verifyTurnstile(request, env, body.turnstileToken);
-    if (!turnstile.ok) {
-      // message 与 error 同时给出：前端各处的读取习惯不一致（见 ../ratelimit.js）
-      const msg = '人机验证未通过，请重试';
-      return jsonError(msg, 400);
     }
 
     // 检查邮箱是否已存在

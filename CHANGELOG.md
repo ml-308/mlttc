@@ -4,6 +4,17 @@
 
 ---
 
+## [1.7.3-1] - 2026-12-19
+
+### 🚨 紧急更新
+
+- 暂时移除全部 Cloudflare Turnstile 人机验证：登录、注册不再加载验证组件、不再提交 `turnstileToken`，服务端不再校验 `TURNSTILE_SECRET`，输入账号密码即可登录 / 注册。
+- 移除独立“安全入口”页与入口校验：根路径 `/` 恢复直接打开 `index.html`，公开查询与各类页面不再被重定向到安全检测页，也不再调用 `/api/entry-verify`；旧的 `/main.html` 链接会 302 跳转到首页。
+- 删除相关文件与依赖：`functions/turnstile.js`、`functions/api/entry-verify.js`、`functions/_lib/entry-verification.js`、`functions/_middleware.js`、`src/config.js`、`src/entry-required.js`、`src/pages/entry.js`、`src/pages/entry-theme.js`、`style/entry.css`、`main.html`。
+- 说明：本次为临时恢复可用性的措施，登录态校验、限流与权限控制保持不变；如需重新启用 Turnstile，可从 Git 历史恢复相关提交。Cloudflare 控制台内的 WAF / Access 等安全配置不在本仓库内，需要另行在控制台确认。
+
+---
+
 ## [1.7.3] - 2026-12-05
 
 ### 🔐 安全

@@ -15,7 +15,6 @@
  */
 import { showConfirm } from '/lib/ui/popup.mjs';
 import { showMessage } from '/lib/ui/message.mjs';
-import { ensureEntryVerification } from '/src/entry-required.js';
 
 /**
  * 是否被驳回：以 BACK 列为准（BACK == 1 表示被管理员驳回）
@@ -114,9 +113,6 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   async function fetchMyTimetables() {
-    // 页面可能在打开后才让签名凭证过期；每次读取缓存前都重新向服务端确认。
-    if (!await ensureEntryVerification()) return;
-
     // 先获取用户邮箱
     let email = '';
     myEmail = '';

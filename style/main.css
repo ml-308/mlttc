@@ -1821,7 +1821,7 @@ body.nav-open {
 }
 
 /* ============ 登录弹窗同意区（由 src/pages/main.js 运行时注入） ============ */
-/* 结构：.auth-extras > .auth-consent（两条勾选）+ #loginTurnstile（人机验证容器） */
+/* 结构：.auth-extras > .auth-consent（两条勾选） */
 
 #globalLoginModal .auth-extras {
     display: flex;
@@ -1874,16 +1874,6 @@ body.nav-open {
     color: var(--link-color);
 }
 
-/* site key 留空时脚本不渲染 → 容器仍是空的 → 用 :empty 彻底隐藏，不留空白框 */
-#globalLoginModal .auth-turnstile {
-    display: flex;
-    justify-content: center;
-}
-
-#globalLoginModal .auth-turnstile:empty {
-    display: none;
-}
-
 /* 分隔线 + GitHub 登录/注册入口（与注册页的 GitHub 按钮同一套视觉） */
 #globalLoginModal .auth-divider {
     display: flex;
@@ -1912,17 +1902,7 @@ body.nav-open {
     color: var(--text-secondary);
 }
 
-/* ============ 注册页：人机验证 + GitHub 注册（src/pages/register.js） ============ */
-
-.register-turnstile {
-    display: flex;
-    justify-content: center;
-    margin: .25rem 0 .5rem;
-}
-
-.register-turnstile:empty {
-    display: none;
-}
+/* ============ 注册页：GitHub 注册（src/pages/register.js） ============ */
 
 .register-github-btn {
     width: 100%;

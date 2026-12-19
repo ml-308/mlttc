@@ -16,11 +16,8 @@
 
 import { enforceRateLimit, LIMITS } from '../ratelimit';
 import { json } from '../_lib/response';
-import { requireEntryVerification } from '../_lib/entry-verification.js';
 
 export async function onRequestGet({ request, env }) {
-  const gate = await requireEntryVerification(request, env);
-  if (!gate.ok) return gate.response;
   try {
     // 频率限制：防止被批量枚举白名单邮箱
     const limited = await enforceRateLimit(request, env, LIMITS.emailCheck);

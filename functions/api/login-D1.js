@@ -3,14 +3,13 @@
 //    （文件名中的 -D1 只是历史命名，路由以实际文件名为准）
 //
 // 用途：账号密码登录。前端 src/pages/main.js 的登录弹窗提交至此。
-// 入参：body { email, password, turnstileToken?, rememberCookie? }
+// 入参：body { email, password, rememberCookie? }
 //       含 "@" 时按邮箱匹配，否则按昵称 NAME 匹配
-//       turnstileToken 可选：配置了 TURNSTILE_SECRET 时由 Turnstile 拦截（见 ../turnstile）
 //       rememberCookie 可选，缺省 true：true = 30 天持久化 Cookie，false = 会话 Cookie
 // 出参：200 {success:true, message:'登录成功'} + Set-Cookie(auth_token)
-//       400 参数缺失 / 人机验证未通过、401 账号或密码错误
+//       400 参数缺失、401 账号或密码错误
 //
-// 依赖：env.mlttcd（USER 表）、env.JWT_SECRET、env.TURNSTILE_SECRET（可选）
+// 依赖：env.mlttcd（USER 表）、env.JWT_SECRET
 // 密码校验：PBKDF2-SHA256 / 100000 次迭代 / 256bit，与 register-D1.js 的
 //           hashPassword 配对（存储格式 "saltHex:hashHex"）
 //
@@ -18,8 +17,7 @@
 // 「message 与 error 同时给出」的用 jsonError()。响应体逐字未变。
 import { signToken, setAuthCookie, setUserNameCookie } from '../auth';
 import { enforceRateLimit, LIMITS } from '../ratelimit';
-import { verifyTurnstile } from '../turnstile';
-import { json, jsonError } from '../_lib/response';
+import { json } from '../_lib/response';
 
 // 密码验证函数（与注册时的 hashPassword 配对使用）
 async function verifyPassword(password, storedValue) {
@@ -64,15 +62,6 @@ export async function onRequestPost({ request, env }) {
     const { email, password } = body;
     if (!email || !password) {
       return json({ success: false, message: '账号和密码不能为空' }, 400);
-    }
-
-    // 人机验证：必须在验密码、查库之前拦截。
-    // 未配置 TURNSTILE_SECRET 时 skipped:true → 放行，行为与改动前一致。
-    const turnstile = await verifyTurnstile(request, env, body.turnstileToken);
-    if (!turnstile.ok) {
-      // message 与 error 同时给出：前端各处的读取习惯不一致（见 ratelimit.js 同样处理）
-      const msg = '人机验证未通过，请重试';
-      return jsonError(msg, 400);
     }
 
     // 若输入包含 @ 则按邮箱匹配，否则按昵称匹配

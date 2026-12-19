@@ -15,7 +15,7 @@ function openLoginEntry() {
     loginButton.click();
     return;
   }
-  window.location.assign('/main.html');
+  window.location.assign('/index.html');
 }
 
 /** 告诉用户写入必须登录，并提供统一的登录入口。 */

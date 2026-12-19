@@ -4,5 +4,5 @@
 /index.html/lib/* /lib/:splat 200
 /index.html/asset/* /asset/:splat 200
 /index.html/*.html /:splat 200
-# 根地址进入独立安全入口；/index.html 保留为安全检测后的原主页面
-/ /main.html 302
+# 旧的独立安全入口地址（已移除）跳回首页
+/main.html /index.html 302

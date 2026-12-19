@@ -1,7 +1,6 @@
 // GET 查询已发布车辆；POST 提交车辆资料。
 import { requireUser } from '../_lib/auth-guard.js';
 import { json, jsonError } from '../_lib/response.js';
-import { requireEntryVerification } from '../_lib/entry-verification.js';
 import { enforceRateLimit, LIMITS } from '../ratelimit.js';
 // Pages 的 esbuild 会打包 JSON，兼容不支持 import attributes 的版本。
 import options from '../../lib/data/vehicle-options.json';
@@ -200,11 +199,7 @@ async function route(request, env) {
         if (type !== 'application/json') return jsonError('仅接受 JSON 请求', 415);
     }
     if (!env.mlttcd) return jsonError('车辆数据库暂不可用', 503);
-    if (request.method === 'GET') {
-        const gate = await requireEntryVerification(request, env);
-        if (!gate.ok) return gate.response;
-        return search(request, env);
-    }
+    if (request.method === 'GET') return search(request, env);
     const actor = await getActor(request, env);
     if (actor.response) return actor.response;
     const { body, response } = await readJson(request);
