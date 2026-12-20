@@ -520,10 +520,17 @@ const ENEMY_RADIUS = { basic: 8, swift: 7, armor: 10, shield: 11, boss: 15 };
 
 /** 画布调色板：从站点 CSS 变量读，主题切换时重读 */
 const palette = {
-  bg: '#ffffff', grid: '#ececec', path: '#f2f2f2', edge: '#d9d9d9', text: '#111111',
-  muted: '#535353', card: '#ffffff', primary: '#1db954', danger: '#d93025', warning: '#e8900a',
-  ok: 'rgba(29,185,84,.18)', bad: 'rgba(217,48,37,.16)',
+  bgTop: '#0d1522', bg: '#121c2c', bgBottom: '#060a12',
+  grid: 'rgba(255,255,255,.07)', path: '#17233a', pathEdge: 'rgba(255,255,255,.16)',
+  pathGlow: '#ff7a4d', energy: '#ff7a4d', edge: 'rgba(255,255,255,.08)',
+  text: '#eef4fb', muted: '#93a2b8', card: '#17233a',
+  primary: '#5fe3c0', danger: '#ff4d6d', warning: '#ffcc66',
+  ok: 'rgba(95,227,192,.18)', bad: 'rgba(255,77,109,.16)',
+  vignetteAlpha: 0.55,
 };
+
+/** 场景缓存：渐变与星点只在调色板变化时重建，逐帧不再创建对象 */
+const scene = { bg: null, vignette: null, stars: null };
 /* ===================== 5. 局内流程 ===================== */
 /**
  * 开局 / 重开：清空一切，回到「准备第 1 波」。
@@ -1842,22 +1849,109 @@ function step(dt) {
 /* ===================== 10. 渲染 ===================== */
 const draw = { ctx: null, canvas: null };
 
+/** 生成固定星点（确定性伪随机：每次刷新星图一致，不闪） */
+function buildStars() {
+  let seed = 20261220;
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) % 4294967296;
+    return seed / 4294967296;
+  };
+  const list = [];
+  for (let i = 0; i < 72; i++) {
+    list.push({
+      x: rand() * VIEW.w,
+      y: rand() * VIEW.h,
+      r: 0.4 + rand() * 1.3,
+      a: 0.10 + rand() * 0.34,
+      p: rand() * Math.PI * 2,
+    });
+  }
+  scene.stars = list;
+}
+
+/** 背景渐变 / 暗角缓存（画布尺寸固定，故只建一次） */
+function ensureScene(ctx) {
+  if (!scene.stars) buildStars();
+  if (!scene.bg) {
+    const g = ctx.createLinearGradient(0, 0, 0, VIEW.h);
+    g.addColorStop(0, palette.bgTop);
+    g.addColorStop(0.55, palette.bg);
+    g.addColorStop(1, palette.bgBottom);
+    scene.bg = g;
+  }
+  if (!scene.vignette) {
+    const v = ctx.createRadialGradient(
+      VIEW.w / 2, VIEW.h / 2, VIEW.h * 0.22,
+      VIEW.w / 2, VIEW.h / 2, VIEW.w * 0.72
+    );
+    v.addColorStop(0, 'rgba(0,0,0,0)');
+    v.addColorStop(1, 'rgba(0,0,0,' + palette.vignetteAlpha + ')');
+    scene.vignette = v;
+  }
+}
+
+/** 星图 + 暗角：压在最底层，给战场一个"深空"底色 */
+function drawSceneBackdrop(ctx) {
+  ensureScene(ctx);
+  ctx.fillStyle = scene.bg;
+  ctx.fillRect(0, 0, VIEW.w, VIEW.h);
+  const stars = scene.stars;
+  if (stars) {
+    for (let i = 0; i < stars.length; i++) {
+      const s = stars[i];
+      const tw = state.reducedMotion ? 1 : 0.55 + 0.45 * Math.sin(state.timeMs / 900 + s.p);
+      ctx.globalAlpha = s.a * tw;
+      ctx.fillStyle = '#cfe6ff';
+      ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+  ctx.fillStyle = scene.vignette;
+  ctx.fillRect(0, 0, VIEW.w, VIEW.h);
+}
+
 /** 从站点 CSS 变量读调色板（主题切换后重读，画布跟着变深浅） */
 function readPalette() {
-  const cs = getComputedStyle(document.documentElement);
-  const pick = (name, fallback) => ((cs.getPropertyValue(name) || '').trim() || fallback);
-  palette.bg = pick('--bg-page', '#ffffff');
-  palette.grid = pick('--border-light', '#ececec');
-  palette.path = pick('--bg-hover', '#f2f2f2');
-  palette.edge = pick('--border', '#d9d9d9');
-  palette.text = pick('--text-primary', '#111111');
-  palette.muted = pick('--text-secondary', '#535353');
-  palette.card = pick('--bg-card', '#ffffff');
-  palette.primary = pick('--primary', '#1db954');
-  palette.danger = pick('--danger', '#d93025');
-  palette.warning = pick('--warning', '#e8900a');
+  // 页面自带 --td-* 设计 token 时优先使用，保证画布与界面同一套深空配色；
+  // 找不到再回落到站点主题变量（旧页面 / 主题尚未加载时仍然可用）。
+  const bodyStyle = getComputedStyle(document.body);
+  const rootStyle = getComputedStyle(document.documentElement);
+  const pick = (name, fallback) => {
+    const own = (bodyStyle.getPropertyValue(name) || '').trim();
+    if (own) return own;
+    const site = (rootStyle.getPropertyValue(name) || '').trim();
+    return site || fallback;
+  };
+  palette.bgTop = pick('--td-surface', '#0d1522');
+  palette.bg = pick('--td-surface-2', '#121c2c');
+  palette.bgBottom = pick('--td-ink', '#060a12');
+  palette.grid = withAlpha(pick('--td-line-strong', 'rgba(255,255,255,.16)'), 0.26);
+  palette.path = pick('--td-surface-3', '#17233a');
+  palette.pathEdge = pick('--td-line-strong', 'rgba(255,255,255,.16)');
+  palette.pathGlow = pick('--td-accent', '#ff7a4d');
+  palette.energy = pick('--td-accent', '#ff7a4d');
+  palette.edge = pick('--td-line', 'rgba(255,255,255,.08)');
+  palette.text = pick('--td-text', '#eef4fb');
+  palette.muted = pick('--td-muted', '#93a2b8');
+  palette.card = pick('--td-surface-3', '#17233a');
+  palette.primary = pick('--td-teal', '#5fe3c0');
+  palette.danger = pick('--td-accent-2', '#ff4d6d');
+  palette.warning = pick('--td-gold', '#ffcc66');
   palette.ok = withAlpha(palette.primary, 0.18);
   palette.bad = withAlpha(palette.danger, 0.16);
+
+  // 暗角强度按底色亮度自适应：浅色主题不要压得太黑
+  const lum = (hex) => {
+    const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim());
+    if (!m) return 0;
+    const v = parseInt(m[1], 16);
+    return ((v >> 16) & 255) * 0.299 + ((v >> 8) & 255) * 0.587 + (v & 255) * 0.114;
+  };
+  palette.vignetteAlpha = lum(palette.bgBottom) > 128 ? 0.16 : 0.55;
+
+  // 主题切换后渐变与星点要按新颜色重建
+  scene.bg = null;
+  scene.vignette = null;
 
   // 箭塔用的是站点主色（图标、塔身、统计表、按钮上的色块都取这里）；
   // 其余塔的配色是玩法语义色（炮塔橙 / 冰塔蓝 / 光环紫 / 毒塔绿），不跟主题走
@@ -1890,8 +1984,7 @@ function withAlpha(color, alpha) {
 function render() {
   const ctx = draw.ctx;
   if (!ctx) return;
-  ctx.fillStyle = palette.bg;
-  ctx.fillRect(0, 0, VIEW.w, VIEW.h);
+  drawSceneBackdrop(ctx);
   drawGrid(ctx); drawPath(ctx);
   drawFieldFx(ctx);   // 时停罩：压在路径之上、实体之下，不挡血条也不挡塔
   drawHover(ctx); drawTowers(ctx);
@@ -1934,10 +2027,15 @@ function drawAim(ctx) {
 }
 
 function drawGrid(ctx) {
-  ctx.strokeStyle = palette.grid; ctx.lineWidth = 1; ctx.beginPath();
+  ctx.save();
+  ctx.strokeStyle = palette.grid;
+  ctx.lineWidth = 1;
+  ctx.setLineDash([2, 7]);
+  ctx.beginPath();
   for (let c = 1; c < GRID.cols; c++) { const x = c * GRID.tile + 0.5; ctx.moveTo(x, 0); ctx.lineTo(x, VIEW.h); }
   for (let r = 1; r < GRID.rows; r++) { const y = r * GRID.tile + 0.5; ctx.moveTo(0, y); ctx.lineTo(VIEW.w, y); }
   ctx.stroke();
+  ctx.restore();
 }
 
 /** 路径带：1 格宽的折线描边（与 buildPathTiles 的格子判定同源） */
@@ -1949,14 +2047,39 @@ function drawPath(ctx) {
     for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
     ctx.stroke();
   };
-  ctx.strokeStyle = palette.path; ctx.lineWidth = GRID.tile; ctx.lineJoin = 'round';
+  ctx.save();
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  // 外发光：把航道的能量感先铺一层
+  ctx.strokeStyle = withAlpha(palette.pathGlow, 0.10);
+  ctx.lineWidth = GRID.tile + 16;
   trace();
-  ctx.strokeStyle = palette.edge; ctx.lineWidth = 1; ctx.setLineDash([6, 8]);   // 中线虚线
+  // 路面本体
+  ctx.strokeStyle = palette.path; ctx.lineWidth = GRID.tile;
   trace();
-  ctx.setLineDash([]);
-  const end = pts[pts.length - 1];      // 终点：红色标记
+  // 内侧高光：很淡的一层，只给路面一点层次，不盖住深色底
+  ctx.strokeStyle = withAlpha(palette.pathEdge, 0.10); ctx.lineWidth = GRID.tile - 10;
+  trace();
+  // 流动能量虚线：偏移量随时间前进（暂停时 state.timeMs 不涨，流动自然停住）
+  const dash = 9, gap = 15, span = dash + gap;
+  ctx.setLineDash([dash, gap]);
+  ctx.lineDashOffset = state.reducedMotion ? 0 : -(state.timeMs / 30) % span;
+  ctx.strokeStyle = withAlpha(palette.energy, 0.8); ctx.lineWidth = 2;
+  trace();
+  ctx.setLineDash([]); ctx.lineDashOffset = 0;
+  ctx.restore();
+
+  // 终点核心：实心点 + 呼吸脉冲环
+  const end = pts[pts.length - 1];
+  const pulse = state.reducedMotion ? 0.5 : 0.5 + 0.5 * Math.sin(state.timeMs / 320);
+  ctx.save();
+  ctx.shadowColor = palette.danger; ctx.shadowBlur = 18;
   ctx.fillStyle = palette.danger;
   ctx.beginPath(); ctx.arc(end.x - 8, end.y, 7, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = withAlpha(palette.danger, 0.55);
+  ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(end.x - 8, end.y, 11 + pulse * 6, 0, Math.PI * 2); ctx.stroke();
+  ctx.restore();
 }
 
 /** 悬停格高亮 + 待建塔射程预览 */
@@ -1964,7 +2087,8 @@ function drawHover(ctx) {
   const type = state.selectedType;
   const col = state.hover.col, row = state.hover.row;
   if (!type || col < 0) return;
-  const ok = isBuildable(state, col, row) && !towerAt(state, col, row);
+  if (towerAt(state, col, row)) return;   // 悬停在已有塔上：交给「选中塔」的射程反馈，不再画红框
+  const ok = isBuildable(state, col, row);
   const x = col * GRID.tile, y = row * GRID.tile;
   ctx.fillStyle = ok ? palette.ok : palette.bad;
   ctx.fillRect(x, y, GRID.tile, GRID.tile);
@@ -2009,9 +2133,17 @@ function drawTowers(ctx) {
       ctx.beginPath(); ctx.arc(t.x, t.y, 15.5 + pulse * 2.5, 0, Math.PI * 2); ctx.stroke();
       ctx.globalAlpha = 1;
     }
-    ctx.fillStyle = palette.card;
+    // 塔基：深色底盘 + 塔种色径向高光 + 柔和外发光（选中时更亮）
+    ctx.save();
+    ctx.shadowColor = withAlpha(def.color, on ? 0.85 : 0.5);
+    ctx.shadowBlur = on ? 20 : 12;
+    const baseGrad = ctx.createRadialGradient(t.x, t.y - 4, 1, t.x, t.y, 14);
+    baseGrad.addColorStop(0, withAlpha(def.color, 0.28));
+    baseGrad.addColorStop(1, palette.card);
+    ctx.fillStyle = baseGrad;
     ctx.beginPath(); ctx.arc(t.x, t.y, 13, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = def.color; ctx.lineWidth = on ? 3.5 : 2.5; ctx.stroke();
+    ctx.restore();
     drawTowerGlyph(ctx, t, def.color);
     if (oc) {   // 右上角金色角标：一个小三角（塔身外的强化标记，与清单里的「超频」徽章同一件事）
       ctx.fillStyle = OC_COLOR;
@@ -2074,16 +2206,59 @@ function drawTowerGlyph(ctx, tower, color) {
 /** 敌人：身体 + 血条（减速时描一圈冷色） */
 function drawEnemies(ctx) {
   const arr = state.enemies;
+  const now = state.timeMs;
   for (let i = 0; i < arr.length; i++) {
     const e = arr[i];
     if (e.dead) continue;
     const r = ENEMY_RADIUS[e.type] || 8;
-    ctx.fillStyle = e.hitFlash > 0.35 ? '#ffffff' : (ENEMY_COLORS[e.type] || '#8f8f8f');
-    ctx.beginPath(); ctx.arc(e.x, e.y, r, 0, Math.PI * 2); ctx.fill();
-    if (state.timeMs < e.slowUntil) { ctx.strokeStyle = '#4CC9F0'; ctx.lineWidth = 2; ctx.stroke(); }
+    const body = e.hitFlash > 0.35 ? '#ffffff' : (ENEMY_COLORS[e.type] || '#8f8f8f');
+    const slowed = now < e.slowUntil;
+    ctx.save();
+    ctx.shadowColor = body;
+    ctx.shadowBlur = e.type === 'boss' ? 22 : 10;
+    ctx.fillStyle = body;
+    ctx.beginPath();
+    if (e.type === 'swift') {                 // 疾行：菱形机头
+      ctx.moveTo(e.x, e.y - r - 1); ctx.lineTo(e.x + r, e.y);
+      ctx.lineTo(e.x, e.y + r + 1); ctx.lineTo(e.x - r, e.y);
+      ctx.closePath();
+    } else if (e.type === 'armor') {          // 装甲：六边形护甲
+      for (let k = 0; k < 6; k++) {
+        const a = (Math.PI / 3) * k - Math.PI / 6;
+        const px = e.x + Math.cos(a) * r, py = e.y + Math.sin(a) * r;
+        if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    } else {
+      ctx.arc(e.x, e.y, r, 0, Math.PI * 2);
+    }
+    ctx.fill();
+    if (e.type === 'shield') {                // 护盾：外圈能量罩
+      ctx.globalAlpha = 0.4;
+      ctx.beginPath(); ctx.arc(e.x, e.y, r + 3.5, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    if (e.type === 'boss') {                  // BOSS：高亮核心
+      ctx.globalAlpha = 0.55;
+      ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.arc(e.x, e.y, r * 0.4, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    ctx.restore();
+    if (slowed) {                             // 减速：冷色描边
+      ctx.strokeStyle = withAlpha('#4CC9F0', 0.85);
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(e.x, e.y, r + 2.5, 0, Math.PI * 2); ctx.stroke();
+    }
+    if (e.hitFlash > 0.35) {                  // 命中闪白：外圈冲击环
+      ctx.strokeStyle = 'rgba(255,255,255,.9)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(e.x, e.y, r + 4.5, 0, Math.PI * 2); ctx.stroke();
+    }
     const ratio = e.maxHp > 0 ? Math.max(0, e.hp / e.maxHp) : 0;
-    const w = r * 2.6, bx = e.x - w / 2, by = e.y - r - 9;
-    ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.fillRect(bx, by, w, 4);
+    const w = Math.max(16, r * 2.8), bx = e.x - w / 2, by = e.y - r - 10;
+    ctx.fillStyle = 'rgba(3,7,12,.72)';       // 血条底槽
+    ctx.fillRect(bx - 1, by - 1, w + 2, 6);
     ctx.fillStyle = ratio > 0.5 ? palette.primary : ratio > 0.25 ? palette.warning : palette.danger;
     ctx.fillRect(bx, by, w * ratio, 4);
   }
@@ -2093,55 +2268,107 @@ function drawBullets(ctx) {
   const arr = state.bullets;
   for (let i = 0; i < arr.length; i++) {
     const b = arr[i];
+    const dx = b.tx - b.x, dy = b.ty - b.y;
+    const d = Math.hypot(dx, dy) || 1;
+    const ux = dx / d, uy = dy / d;
+    const big = b.splash > 0;
+    const head = big ? 5 : 3;
+    const len = big ? 22 : 15;
+    ctx.save();
+    ctx.shadowColor = b.color;
+    ctx.shadowBlur = 12;
+    // 拖尾：沿飞行方向的渐隐线
+    ctx.strokeStyle = withAlpha(b.color, 0.5);
+    ctx.lineWidth = head * 1.25;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(b.x - ux * len, b.y - uy * len);
+    ctx.lineTo(b.x, b.y);
+    ctx.stroke();
+    // 弹头
     ctx.fillStyle = b.color;
-    ctx.beginPath(); ctx.arc(b.x, b.y, b.splash > 0 ? 5 : 3, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(b.x, b.y, head, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
   }
 }
 
 function drawFx(ctx) {
   const p = state.particles;
+  // 粒子：加色混合的圆形光点，比方块更接近能量碎屑
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
   for (let i = 0; i < p.length; i++) {
     const o = p[i];
-    ctx.globalAlpha = Math.max(0, o.life / o.max);
+    const a = Math.max(0, o.life / o.max);
+    ctx.globalAlpha = a;
     ctx.fillStyle = o.color;
-    ctx.fillRect(o.x - 1.5, o.y - 1.5, 3, 3);
+    ctx.beginPath(); ctx.arc(o.x, o.y, 1.4 + a * 2.2, 0, Math.PI * 2); ctx.fill();
   }
+  ctx.restore();
   ctx.globalAlpha = 1;
+  // 飘字：深色描边保证在亮色特效上也能读
   const f = state.floaters;
-  ctx.font = '600 13px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
+  ctx.font = '700 13px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
   ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
   for (let i = 0; i < f.length; i++) {
     const o = f[i];
     ctx.globalAlpha = state.reducedMotion ? 0.9 : Math.max(0, o.life / o.max);
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(3,7,12,.72)';
+    ctx.strokeText(o.text, o.x, o.y);
     ctx.fillStyle = o.color;
     ctx.fillText(o.text, o.x, o.y);
   }
   ctx.globalAlpha = 1;
+  ctx.textBaseline = 'alphabetic';
 }
 
 /** 状态提示：波间倒计时 / 暂停文字 */
 function drawPrompts(ctx) {
+  // 居中提示：玻璃胶囊底 + 细描边，压在战场上也清晰
+  const pill = (text, y, color, size) => {
+    ctx.font = '700 ' + size + 'px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
+    const w = ctx.measureText(text).width + 38;
+    const h = size + 22;
+    const x = VIEW.w / 2 - w / 2, ty = y - h / 2, rad = h / 2;
+    ctx.beginPath();
+    if (typeof ctx.roundRect === 'function') ctx.roundRect(x, ty, w, h, rad);
+    else {
+      ctx.moveTo(x + rad, ty);
+      ctx.arcTo(x + w, ty, x + w, ty + h, rad);
+      ctx.arcTo(x + w, ty + h, x, ty + h, rad);
+      ctx.arcTo(x, ty + h, x, ty, rad);
+      ctx.arcTo(x, ty, x + w, ty, rad);
+      ctx.closePath();
+    }
+    ctx.fillStyle = withAlpha(palette.bgBottom, 0.72);   // 胶囊底色随主题走：深色主题深底、浅色主题浅底
+    ctx.fill();
+    ctx.strokeStyle = withAlpha(color, 0.4);
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = color;
+    ctx.fillText(text, VIEW.w / 2, y);
+  };
   ctx.textAlign = 'center';
-  if (state.gameOver) return;
+  ctx.textBaseline = 'middle';
+  if (state.gameOver) { ctx.textBaseline = 'alphabetic'; return; }
   if (state.awaitingResume) {   // 有可续进度：等玩家选「继续 / 重新开始」，画面先停在这里
-    ctx.fillStyle = palette.text;
-    ctx.font = '700 17px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
-    ctx.fillText('上次的无尽进度还在：继续 或 重新开始', VIEW.w / 2, VIEW.h / 2);
+    pill('上次的无尽进度还在：继续 或 重新开始', VIEW.h / 2, palette.text, 16);
+    ctx.textBaseline = 'alphabetic';
     return;
   }
   if (state.paused || state.hidden) {
-    ctx.fillStyle = palette.text;
-    ctx.font = '700 20px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
-    ctx.fillText('已暂停', VIEW.w / 2, VIEW.h / 2);
+    pill('已暂停', VIEW.h / 2, palette.warning, 19);
+    ctx.textBaseline = 'alphabetic';
     return;
   }
   if (!state.waveActive) {
     const secs = Math.max(0, state.nextWaveIn / 1000).toFixed(1);
     const label = state.wave === 0 ? '准备开战 ' : '第 ' + (state.wave + 1) + ' 波 · ';
-    ctx.fillStyle = palette.muted;
-    ctx.font = '600 15px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
-    ctx.fillText(label + secs + 's', VIEW.w / 2, VIEW.h / 2);
+    pill(label + secs + 's', VIEW.h / 2, palette.muted, 15);
   }
+  ctx.textBaseline = 'alphabetic';
 }
 
 /* ===================== 11. 输入（鼠标 + 触摸统一走 pointer） ===================== */

@@ -1375,6 +1375,1315 @@
                 animation-duration: .001ms !important;
             }
         }
+
+        /* ============================================================
+           星环防线 · 视觉升级层（深空战术控制台）
+           只作用于本页 .td-page-body 范围，不改全站 style/main.css。
+           设计语言：深海军蓝底 + 橙红行动色 + 青绿建造色 + 金色资源色，
+           玻璃卡片、状态光晕、按压反馈、错峰入场。
+           ============================================================ */
+        body.td-page-body {
+            --td-ink: #060a12;
+            --td-surface: #0d1522;
+            --td-surface-2: #121c2c;
+            --td-surface-3: #17233a;
+            --td-line: rgba(255, 255, 255, .08);
+            --td-line-strong: rgba(255, 255, 255, .16);
+            --td-text: #eef4fb;
+            --td-muted: #93a2b8;
+            --td-faint: #5d6b80;
+            --td-accent: #ff7a4d;
+            --td-accent-2: #ff4d6d;
+            --td-teal: #5fe3c0;
+            --td-gold: #ffcc66;
+            --td-violet: #a99bff;
+            --td-ease: cubic-bezier(.2, .8, .2, 1);
+            --td-spring: cubic-bezier(.34, 1.56, .64, 1);
+            --td-radius: 16px;
+            color: var(--td-text);
+            background:
+                radial-gradient(1100px 620px at 8% -10%, rgba(255, 122, 77, .14), transparent 62%),
+                radial-gradient(900px 640px at 104% -6%, rgba(95, 227, 192, .09), transparent 58%),
+                linear-gradient(rgba(255, 255, 255, .022) 1px, transparent 1px) 0 0/64px 64px,
+                linear-gradient(90deg, rgba(255, 255, 255, .022) 1px, transparent 1px) 0 0/64px 64px,
+                var(--td-ink);
+            background-attachment: fixed;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* 顶部登录条：融进深色控制台 */
+        .td-page-body .game-auth-header {
+            background: rgba(7, 12, 20, .72);
+            border-bottom: 1px solid var(--td-line);
+            backdrop-filter: blur(14px) saturate(120%);
+            -webkit-backdrop-filter: blur(14px) saturate(120%);
+            padding: 10px 20px;
+            position: sticky;
+            top: 0;
+        }
+
+        .td-page-body .game-auth-header .auth-btn {
+            height: 34px;
+            padding: 0 16px;
+            border-radius: 11px;
+            border: 1px solid var(--td-line);
+            background: rgba(255, 255, 255, .045);
+            color: var(--td-text);
+            font-weight: 650;
+            font-size: .82rem;
+            transition: background .16s var(--td-ease), border-color .16s var(--td-ease), transform .16s var(--td-ease);
+        }
+
+        .td-page-body .game-auth-header .auth-btn:hover {
+            background: rgba(255, 255, 255, .09);
+            border-color: var(--td-line-strong);
+            transform: translateY(-1px);
+        }
+
+        .td-page-body .game-auth-header .auth-btn:active {
+            transform: scale(.97);
+        }
+
+        /* ---------- 主容器与双栏布局 ---------- */
+        .td-page-body .td-wrap {
+            max-width: 1240px;
+            padding: 18px 20px 40px;
+            gap: 14px;
+        }
+
+        .td-layout {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 356px;
+            gap: 16px;
+            align-items: start;
+            min-width: 0;
+        }
+
+        .td-command-stack,
+        .td-battle-col {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            min-width: 0;
+        }
+
+        .td-battle-col .td-stage {
+            order: -1;
+        }
+
+        .td-command-stack [hidden] {
+            display: none !important;
+        }
+
+        /* ---------- 标题区 ---------- */
+        .td-page-body .td-head {
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .td-page-body .td-title {
+            font-size: 1.5rem;
+            gap: 11px;
+            letter-spacing: -.01em;
+        }
+
+        .td-title-mark {
+            width: 40px;
+            height: 40px;
+            flex: 0 0 auto;
+            display: grid;
+            place-items: center;
+            border-radius: 13px;
+            font-size: 18px;
+            color: #2a1008;
+            background: linear-gradient(135deg, #ffb36b, #ff6a4a 58%, #ff4763);
+            box-shadow: 0 12px 28px -12px rgba(255, 106, 74, .85), inset 0 1px 0 rgba(255, 255, 255, .45);
+        }
+
+        .td-title-copy {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            min-width: 0;
+        }
+
+        .td-title-copy strong {
+            font-size: 19px;
+            font-weight: 800;
+            line-height: 1.15;
+            color: #f4f8fd;
+        }
+
+        .td-title-copy small {
+            font-size: 9.5px;
+            font-weight: 650;
+            letter-spacing: .24em;
+            text-transform: uppercase;
+            color: var(--td-faint);
+            white-space: nowrap;
+        }
+
+        /* ---------- 模式切换 ---------- */
+        .td-page-body .td-modes {
+            padding: 4px;
+            gap: 4px;
+            border-radius: 13px;
+            border: 1px solid var(--td-line);
+            background: rgba(255, 255, 255, .04);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, .04);
+        }
+
+        .td-page-body .td-mode-btn {
+            padding: 7px 15px;
+            font-size: .78rem;
+            font-weight: 700;
+            border-radius: 10px;
+            color: var(--td-muted);
+            transition: color .18s var(--td-ease), background .18s var(--td-ease), box-shadow .18s var(--td-ease);
+        }
+
+        .td-page-body .td-mode-btn:hover {
+            color: #dfe8f6;
+            background: rgba(255, 255, 255, .06);
+        }
+
+        .td-page-body .td-mode-btn.is-on {
+            color: #1f0c06;
+            background: linear-gradient(135deg, #ffb36b, #ff6a4a 62%, #ff5a76);
+            box-shadow: 0 8px 20px -10px rgba(255, 106, 74, .9), inset 0 1px 0 rgba(255, 255, 255, .4);
+        }
+
+        .td-page-body .td-mode {
+            padding: 5px 12px;
+            border-radius: 999px;
+            font-size: .72rem;
+            font-weight: 700;
+            color: var(--td-teal);
+            background: rgba(95, 227, 192, .1);
+            border: 1px solid rgba(95, 227, 192, .3);
+            letter-spacing: .02em;
+        }
+
+        /* ---------- HUD ---------- */
+        .td-page-body .td-hud {
+            grid-template-columns: repeat(6, minmax(0, 1fr));
+            gap: 10px;
+        }
+
+        .td-page-body .td-stat {
+            position: relative;
+            align-items: flex-start;
+            gap: 3px;
+            padding: 9px 13px 10px;
+            border-radius: 14px;
+            background: linear-gradient(180deg, rgba(255, 255, 255, .055), rgba(255, 255, 255, .012)), var(--td-surface);
+            border: 1px solid var(--td-line);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, .045), 0 14px 30px -24px rgba(0, 0, 0, .9);
+            overflow: hidden;
+            transition: border-color .2s var(--td-ease), transform .2s var(--td-spring);
+        }
+
+        .td-page-body .td-stat::before {
+            content: "";
+            position: absolute;
+            left: 0;
+            top: 22%;
+            bottom: 22%;
+            width: 2px;
+            border-radius: 2px;
+            background: var(--td-teal);
+            opacity: .65;
+        }
+
+        .td-page-body .td-stat:hover {
+            border-color: var(--td-line-strong);
+            transform: translateY(-1px);
+        }
+
+        .td-page-body .td-stat span {
+            font-size: 9.5px;
+            font-weight: 700;
+            letter-spacing: .12em;
+            text-transform: uppercase;
+            color: var(--td-muted);
+            line-height: 1.2;
+        }
+
+        .td-page-body .td-stat b {
+            font-size: 19px;
+            font-weight: 750;
+            line-height: 1.1;
+            letter-spacing: -.01em;
+            color: #f2f7fd;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .td-page-body .td-stat.td-lives::before {
+            background: var(--td-accent-2);
+        }
+
+        .td-page-body .td-stat.td-lives b {
+            color: #ff9aa9;
+        }
+
+        .td-page-body .td-stat.td-gold::before {
+            background: var(--td-gold);
+        }
+
+        .td-page-body .td-stat.td-gold b {
+            color: var(--td-gold);
+        }
+
+        /* ---------- 通用玻璃卡片 ---------- */
+        .td-page-body .td-tstats,
+        .td-page-body .td-save,
+        .td-page-body .td-tinfo,
+        .td-page-body .td-spec {
+            border: 1px solid var(--td-line);
+            border-radius: var(--td-radius);
+            background: linear-gradient(180deg, rgba(255, 255, 255, .045), rgba(255, 255, 255, 0) 120px), var(--td-surface);
+            box-shadow: 0 22px 46px -30px rgba(0, 0, 0, .95), inset 0 1px 0 rgba(255, 255, 255, .05);
+            color: var(--td-text);
+            overflow: hidden;
+        }
+
+        .td-page-body .td-tstats>summary,
+        .td-page-body .td-save>summary,
+        .td-page-body .td-tinfo>summary {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 11px 13px;
+            font-size: .78rem;
+            font-weight: 700;
+            letter-spacing: .01em;
+            color: #cdd9e9;
+            cursor: pointer;
+            list-style: none;
+            transition: color .18s var(--td-ease), background .18s var(--td-ease);
+        }
+
+        .td-page-body summary::-webkit-details-marker {
+            display: none;
+        }
+
+        .td-page-body .td-tstats>summary::before,
+        .td-page-body .td-save>summary::before,
+        .td-page-body .td-tinfo>summary::before {
+            content: "";
+            width: 5px;
+            height: 5px;
+            flex: 0 0 auto;
+            border-radius: 2px;
+            background: var(--td-accent);
+            box-shadow: 0 0 8px rgba(255, 122, 77, .8);
+        }
+
+        .td-page-body .td-tstats[open]>summary,
+        .td-page-body .td-save[open]>summary,
+        .td-page-body .td-tinfo[open]>summary {
+            border-bottom: 1px solid var(--td-line);
+            background: rgba(255, 255, 255, .02);
+        }
+
+        .td-page-body .td-tstats>summary:hover,
+        .td-page-body .td-save>summary:hover {
+            color: #fff;
+            background: rgba(255, 255, 255, .04);
+        }
+
+        /* ---------- 下一波预告 ---------- */
+        .td-page-body .td-next {
+            padding: 10px 14px;
+            border-radius: 13px;
+            border: 1px solid var(--td-line);
+            background: linear-gradient(180deg, rgba(255, 255, 255, .05), rgba(255, 255, 255, .012)), var(--td-surface);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, .045);
+            font-size: .76rem;
+            color: var(--td-muted);
+            transition: border-color .25s var(--td-ease), box-shadow .25s var(--td-ease);
+        }
+
+        .td-page-body .td-next-text {
+            font-variant-numeric: tabular-nums;
+        }
+
+        .td-page-body .td-next.is-easy {
+            border-color: rgba(95, 227, 192, .28);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05), 0 0 26px -16px rgba(95, 227, 192, .8);
+        }
+
+        .td-page-body .td-next.is-even {
+            border-color: rgba(255, 204, 102, .3);
+        }
+
+        .td-page-body .td-next.is-hard {
+            border-color: rgba(255, 86, 112, .45);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05), 0 0 30px -16px rgba(255, 86, 112, .8);
+        }
+
+        .td-page-body .td-next-affix,
+        .td-page-body .td-ti-spec {
+            color: var(--td-teal);
+            background: rgba(95, 227, 192, .1);
+            border: 1px solid rgba(95, 227, 192, .3);
+        }
+
+        /* ---------- 画布战场 ---------- */
+        .td-page-body .td-stage {
+            position: relative;
+            align-self: start;
+            max-width: none;
+            width: 100%;
+            border-radius: 18px;
+            padding: 10px;
+            background: linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, 0) 140px), var(--td-surface-2);
+            border: 1px solid var(--td-line);
+            box-shadow: 0 34px 80px -40px rgba(0, 0, 0, .95), inset 0 1px 0 rgba(255, 255, 255, .06);
+            isolation: isolate;
+        }
+
+        .td-page-body .td-stage::before {
+            content: "";
+            position: absolute;
+            inset: 6px;
+            border-radius: 14px;
+            pointer-events: none;
+            z-index: 2;
+            background:
+                linear-gradient(90deg, rgba(255, 255, 255, .18), transparent 12%) left top/28px 1px no-repeat,
+                linear-gradient(180deg, rgba(255, 255, 255, .18), transparent 12%) left top/1px 28px no-repeat,
+                linear-gradient(270deg, rgba(255, 255, 255, .18), transparent 12%) right top/28px 1px no-repeat,
+                linear-gradient(180deg, rgba(255, 255, 255, .18), transparent 12%) right top/1px 28px no-repeat,
+                linear-gradient(90deg, rgba(255, 255, 255, .12), transparent 12%) left bottom/28px 1px no-repeat,
+                linear-gradient(0deg, rgba(255, 255, 255, .12), transparent 12%) left bottom/1px 28px no-repeat,
+                linear-gradient(270deg, rgba(255, 255, 255, .12), transparent 12%) right bottom/28px 1px no-repeat,
+                linear-gradient(0deg, rgba(255, 255, 255, .12), transparent 12%) right bottom/1px 28px no-repeat;
+        }
+
+        .td-page-body #tdCanvas {
+            display: block;
+            width: 100%;
+            height: auto;
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, .09);
+            background: #070c14;
+            box-shadow: 0 0 0 1px rgba(0, 0, 0, .55), 0 18px 44px -26px rgba(0, 0, 0, .95), inset 0 0 90px rgba(2, 5, 10, .55);
+            cursor: crosshair;
+            touch-action: none;
+            outline: none;
+        }
+
+        .td-page-body #tdCanvas:focus-visible {
+            outline: 2px solid var(--td-teal);
+            outline-offset: 3px;
+        }
+
+        /* ---------- 结算 / 僵局浮层 ---------- */
+        .td-page-body .td-overlay {
+            inset: 10px;
+            border-radius: 12px;
+            background:
+                radial-gradient(circle at 50% 0%, rgba(255, 122, 77, .16), transparent 52%),
+                rgba(4, 8, 14, .76);
+            backdrop-filter: blur(14px) saturate(120%);
+            -webkit-backdrop-filter: blur(14px) saturate(120%);
+        }
+
+        .td-page-body .td-overlay h2 {
+            font-size: 1.5rem;
+            font-weight: 800;
+            letter-spacing: -.01em;
+            background: linear-gradient(180deg, #fff 20%, #ffd8c4 82%, #ffb592);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+
+        .td-page-body .td-overlay .td-big {
+            font-size: 2.4rem;
+            font-weight: 800;
+            color: #fff;
+            text-shadow: 0 0 34px rgba(255, 122, 77, .45);
+        }
+
+        .td-page-body .td-overlay p {
+            color: #a9b8cc;
+        }
+
+        .td-page-body .td-overlay button {
+            height: 44px;
+            padding: 0 26px;
+            margin-top: 14px;
+            border-radius: 13px;
+            border: none;
+            font-size: .88rem;
+            font-weight: 750;
+            color: #210b06;
+            background: linear-gradient(135deg, #ffa05f, #ff6b4a 56%, #ff4d6b);
+            box-shadow: 0 12px 28px -12px rgba(255, 107, 74, .8), inset 0 1px 0 rgba(255, 255, 255, .38);
+            transition: transform .16s var(--td-ease), filter .16s var(--td-ease);
+        }
+
+        .td-page-body .td-overlay button:hover {
+            filter: brightness(1.06) saturate(1.04);
+            transform: translateY(-1px);
+        }
+
+        .td-page-body .td-overlay button:active {
+            transform: scale(.97);
+        }
+
+        .td-page-body .td-overlay button.td-secondary {
+            color: #d6e2f1;
+            background: rgba(255, 255, 255, .06);
+            border: 1px solid var(--td-line-strong);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06);
+        }
+
+        /* ---------- 塔栏按钮 ---------- */
+        /* 用块布局而不是纵向 flex：原 .td-towers 的 flex:1 1 340px 在纵向会把高度撑爆 */
+        .td-page-body .td-bar {
+            display: block;
+        }
+
+        .td-page-body .td-towers {
+            margin-bottom: 10px;
+        }
+
+        .td-page-body .td-towers {
+            grid-template-columns: repeat(auto-fit, minmax(86px, 1fr));
+            gap: 8px;
+        }
+
+        .td-page-body .td-tower-btn {
+            position: relative;
+            gap: 3px;
+            padding: 10px 6px 9px;
+            border-radius: 13px;
+            border: 1px solid var(--td-line);
+            background: linear-gradient(180deg, rgba(255, 255, 255, .05), rgba(255, 255, 255, .008)), rgba(255, 255, 255, .02);
+            color: #dbe6f5;
+            font-size: .76rem;
+            font-weight: 650;
+            overflow: hidden;
+            transition: transform .16s var(--td-ease), border-color .16s var(--td-ease), background .16s var(--td-ease), box-shadow .16s var(--td-ease), opacity .16s var(--td-ease);
+        }
+
+        .td-page-body .td-tower-btn::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            border-radius: inherit;
+            pointer-events: none;
+            background: linear-gradient(115deg, transparent 32%, rgba(255, 255, 255, .16) 48%, transparent 64%);
+            transform: translateX(-120%);
+            transition: transform .5s var(--td-ease);
+        }
+
+        .td-page-body .td-tower-btn:hover {
+            border-color: var(--td-line-strong);
+            background: linear-gradient(180deg, rgba(255, 255, 255, .09), rgba(255, 255, 255, .02));
+            transform: translateY(-2px);
+            box-shadow: 0 16px 30px -20px rgba(0, 0, 0, .95);
+        }
+
+        .td-page-body .td-tower-btn:hover::after {
+            transform: translateX(120%);
+        }
+
+        .td-page-body .td-tower-btn:active {
+            transform: scale(.97);
+        }
+
+        .td-page-body .td-tower-btn .td-tchip {
+            width: 15px;
+            height: 15px;
+            border-radius: 5px;
+            box-shadow: 0 0 0 3px rgba(255, 255, 255, .05), 0 0 12px -2px currentColor;
+        }
+
+        .td-page-body .td-tower-btn .td-tcost {
+            font-size: .71rem;
+            font-weight: 750;
+            color: var(--td-gold);
+        }
+
+        .td-page-body .td-tower-btn.is-selected {
+            border-color: rgba(95, 227, 192, .55);
+            background: rgba(95, 227, 192, .12);
+            box-shadow: 0 0 0 1px rgba(95, 227, 192, .3), 0 0 26px -12px rgba(95, 227, 192, .8);
+        }
+
+        .td-page-body .td-tower-btn.is-selected::before {
+            content: "";
+            position: absolute;
+            left: 50%;
+            bottom: 0;
+            width: 26px;
+            height: 2px;
+            transform: translateX(-50%);
+            border-radius: 2px;
+            background: var(--td-teal);
+            box-shadow: 0 0 10px var(--td-teal);
+        }
+
+        .td-page-body .td-tower-btn.is-poor {
+            opacity: .45;
+        }
+
+        .td-page-body .td-tower-btn.is-locked {
+            opacity: .5;
+        }
+
+        .td-page-body .td-tower-btn .td-tlock {
+            font-size: .62rem;
+            color: var(--td-faint);
+        }
+
+        /* ---------- 技能按钮 ---------- */
+        .td-page-body .td-skills {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 8px;
+        }
+
+        .td-page-body .td-skill-btn {
+            position: relative;
+            padding: 9px 5px 8px;
+            border-radius: 13px;
+            border: 1px solid var(--td-line);
+            background: linear-gradient(180deg, rgba(169, 155, 255, .12), rgba(255, 255, 255, .015));
+            color: #e4ecf9;
+            font-size: .76rem;
+            font-weight: 650;
+            overflow: hidden;
+            transition: transform .16s var(--td-ease), border-color .16s var(--td-ease), background .16s var(--td-ease), box-shadow .16s var(--td-ease);
+        }
+
+        .td-page-body .td-skill-btn .td-sname {
+            font-weight: 700;
+        }
+
+        .td-page-body .td-skill-btn .td-sinfo {
+            font-size: .7rem;
+            font-weight: 750;
+            color: var(--td-gold);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .td-page-body .td-skill-btn:hover:not(:disabled) {
+            border-color: rgba(169, 155, 255, .45);
+            background: linear-gradient(180deg, rgba(169, 155, 255, .2), rgba(255, 255, 255, .02));
+            transform: translateY(-2px);
+            box-shadow: 0 16px 30px -20px rgba(0, 0, 0, .95);
+        }
+
+        .td-page-body .td-skill-btn:active:not(:disabled) {
+            transform: scale(.97);
+        }
+
+        .td-page-body .td-skill-btn.is-selected {
+            border-color: var(--td-teal);
+            background: rgba(95, 227, 192, .14);
+            box-shadow: 0 0 0 1px rgba(95, 227, 192, .35), 0 0 24px -12px rgba(95, 227, 192, .9);
+        }
+
+        .td-page-body .td-skill-btn.is-locked,
+        .td-page-body .td-skill-btn.is-cooling,
+        .td-page-body .td-skill-btn.is-poor {
+            opacity: .5;
+            background: rgba(255, 255, 255, .025);
+            border-color: var(--td-line);
+        }
+
+        /* ---------- 控制按钮 ---------- */
+        .td-page-body .td-controls {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 8px;
+            align-items: stretch;
+        }
+
+        .td-page-body .td-controls button {
+            height: 38px;
+            padding: 0 12px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 11px;
+            border: 1px solid var(--td-line);
+            background: rgba(255, 255, 255, .045);
+            color: #d3dfee;
+            font-size: .78rem;
+            font-weight: 650;
+            white-space: nowrap;
+            transition: background .16s var(--td-ease), border-color .16s var(--td-ease), transform .16s var(--td-ease), color .16s var(--td-ease);
+        }
+
+        .td-page-body .td-controls button:hover:not(:disabled) {
+            background: rgba(255, 255, 255, .09);
+            border-color: var(--td-line-strong);
+            color: #fff;
+            transform: translateY(-1px);
+        }
+
+        .td-page-body .td-controls button:active:not(:disabled) {
+            transform: scale(.97);
+        }
+
+        .td-page-body .td-controls button.is-on {
+            border-color: rgba(95, 227, 192, .45);
+            background: rgba(95, 227, 192, .12);
+            color: #9df5e0;
+        }
+
+        .td-page-body .td-controls button:disabled {
+            opacity: .4;
+            background: rgba(255, 255, 255, .02);
+            border-color: var(--td-line);
+            color: var(--td-faint);
+        }
+
+        /* 「重开」与「暂停」用行动色描边，便于一眼找到 */
+        .td-page-body .td-controls #tdPause {
+            border-color: rgba(255, 122, 77, .34);
+            color: #ffb291;
+        }
+
+        .td-page-body .td-controls #tdPause.is-on {
+            background: rgba(255, 122, 77, .16);
+            color: #ffd0bd;
+        }
+
+        .td-page-body .td-batch {
+            grid-column: span 1;
+            padding: 0 4px;
+            font-size: .72rem;
+            color: var(--td-faint);
+        }
+
+        .td-page-body .td-batch input {
+            width: 100%;
+            max-width: 56px;
+            height: 38px;
+            padding: 0 6px;
+            border-radius: 11px;
+            border: 1px solid var(--td-line);
+            background: rgba(255, 255, 255, .03);
+            color: var(--td-text);
+            font-size: .78rem;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .td-page-body .td-batch input:focus {
+            border-color: var(--td-teal);
+            box-shadow: 0 0 0 3px rgba(95, 227, 192, .14);
+        }
+
+        /* 批量升级 / 一键超频：两条整行，带渐变底 */
+        .td-page-body .td-controls #tdBatchUpgrade,
+        .td-page-body .td-controls #tdBatchOcBtn {
+            grid-column: span 2;
+        }
+
+        .td-page-body .td-controls #tdBatchOcBtn:not(:disabled) {
+            border-color: rgba(255, 204, 102, .35);
+            color: #ffd98a;
+            background: rgba(255, 204, 102, .08);
+        }
+
+        .td-page-body .td-controls #tdAutoUp.is-on {
+            border-color: rgba(169, 155, 255, .45);
+            color: #cfc6ff;
+            background: rgba(169, 155, 255, .12);
+        }
+
+        .td-page-body .td-controls #tdQuickUpgrade:not(:disabled) {
+            border-color: rgba(95, 227, 192, .35);
+            color: #9df5e0;
+        }
+
+        /* ---------- 场上塔清单 / BOSS ---------- */
+        .td-page-body .td-ti-row {
+            padding: 6px 9px;
+            border-radius: 10px;
+            border: 1px solid transparent;
+        }
+
+        .td-page-body .td-ti-row:hover {
+            background: rgba(255, 255, 255, .05);
+            border-color: var(--td-line);
+        }
+
+        .td-page-body .td-ti-row.is-active {
+            background: rgba(95, 227, 192, .1);
+            border-color: rgba(95, 227, 192, .45);
+            box-shadow: inset 2px 0 0 var(--td-teal);
+        }
+
+        .td-page-body .td-ti-name {
+            color: #eaf1fa;
+        }
+
+        .td-page-body .td-ti-lv,
+        .td-page-body .td-ti-stats,
+        .td-page-body .td-ti-pos {
+            color: var(--td-muted);
+        }
+
+        .td-page-body .td-ti-acts button {
+            height: 28px;
+            border-radius: 8px;
+            border: 1px solid var(--td-line);
+            background: rgba(255, 255, 255, .05);
+            color: #d5e1f0;
+            transition: background .15s var(--td-ease), border-color .15s var(--td-ease), transform .15s var(--td-ease);
+        }
+
+        .td-page-body .td-ti-acts button:hover:not(:disabled) {
+            background: rgba(255, 255, 255, .1);
+            border-color: var(--td-line-strong);
+            transform: translateY(-1px);
+        }
+
+        .td-page-body .td-ti-acts button[data-act="upgrade"] {
+            border-color: rgba(95, 227, 192, .4);
+            color: #9df5e0;
+            background: rgba(95, 227, 192, .08);
+        }
+
+        .td-page-body .td-ti-acts button[data-act="sell"] {
+            color: #ff9da7;
+        }
+
+        .td-page-body .td-ti-acts button[data-act="oc"] {
+            border-color: rgba(255, 204, 102, .4);
+            background: rgba(255, 204, 102, .08);
+            color: #ffd98a;
+        }
+
+        .td-page-body .td-boss-hp {
+            height: 7px;
+            background: rgba(255, 255, 255, .08);
+            box-shadow: inset 0 1px 2px rgba(0, 0, 0, .5);
+        }
+
+        .td-page-body .td-boss-name {
+            color: #ff8fa1;
+            text-shadow: 0 0 16px rgba(255, 86, 112, .45);
+        }
+
+        /* ---------- 关卡网格 ---------- */
+        .td-page-body .td-level-grid {
+            grid-template-columns: repeat(10, minmax(0, 1fr));
+            gap: 7px;
+        }
+
+        .td-page-body .td-lv {
+            min-height: 46px;
+            border-radius: 11px;
+            border: 1px solid var(--td-line);
+            background: linear-gradient(180deg, rgba(255, 255, 255, .05), rgba(255, 255, 255, .01));
+            color: #dbe6f5;
+            transition: transform .14s var(--td-ease), border-color .16s var(--td-ease), background .16s var(--td-ease), box-shadow .16s var(--td-ease);
+        }
+
+        .td-page-body .td-lv:not(.is-lock):hover {
+            border-color: rgba(95, 227, 192, .5);
+            background: rgba(95, 227, 192, .1);
+            transform: translateY(-2px);
+            box-shadow: 0 14px 26px -18px rgba(0, 0, 0, .95);
+        }
+
+        .td-page-body .td-lv.is-clear {
+            border-color: rgba(95, 227, 192, .35);
+            background: rgba(95, 227, 192, .1);
+        }
+
+        .td-page-body .td-lv.is-clear b {
+            color: var(--td-teal);
+        }
+
+        .td-page-body .td-lv.is-open {
+            border-color: rgba(255, 122, 77, .5);
+            box-shadow: 0 0 0 1px rgba(255, 122, 77, .25), 0 0 22px -10px rgba(255, 122, 77, .8);
+        }
+
+        .td-page-body .td-lv.is-lock {
+            opacity: .34;
+        }
+
+        .td-page-body .td-levels-head {
+            color: var(--td-muted);
+            font-size: .76rem;
+        }
+
+        /* ---------- 继续上次 / 存档 / 提示 ---------- */
+        .td-page-body .td-resume {
+            border-radius: 13px;
+            border: 1px solid rgba(95, 227, 192, .32);
+            background: linear-gradient(90deg, rgba(95, 227, 192, .12), rgba(255, 255, 255, .02));
+            color: #e7f2fb;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05);
+        }
+
+        .td-page-body .td-resume button {
+            height: 34px;
+            border-radius: 10px;
+            border: 1px solid rgba(95, 227, 192, .4);
+            background: rgba(95, 227, 192, .16);
+            color: #b6ffe9;
+            transition: transform .16s var(--td-ease), background .16s var(--td-ease);
+        }
+
+        .td-page-body .td-resume button:hover {
+            background: rgba(95, 227, 192, .26);
+            transform: translateY(-1px);
+        }
+
+        .td-page-body .td-resume button.td-secondary {
+            background: rgba(255, 255, 255, .05);
+            border-color: var(--td-line);
+            color: #cfdbeb;
+        }
+
+        .td-page-body .td-save-body {
+            padding: 12px;
+            gap: 9px;
+        }
+
+        .td-page-body .td-save button {
+            height: 32px;
+            padding: 0 12px;
+            border-radius: 9px;
+            border: 1px solid var(--td-line);
+            background: rgba(255, 255, 255, .05);
+            color: #d3dfee;
+            font-size: .75rem;
+            transition: background .15s var(--td-ease), border-color .15s var(--td-ease);
+        }
+
+        .td-page-body .td-save button:hover {
+            background: rgba(255, 255, 255, .1);
+            border-color: var(--td-line-strong);
+        }
+
+        .td-page-body .td-save textarea {
+            border-radius: 10px;
+            border: 1px solid var(--td-line);
+            background: rgba(0, 0, 0, .32);
+            color: #cfe0f2;
+            font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+            font-size: .72rem;
+        }
+
+        .td-page-body .td-save textarea:focus {
+            outline: none;
+            border-color: var(--td-teal);
+            box-shadow: 0 0 0 3px rgba(95, 227, 192, .12);
+        }
+
+        .td-page-body .td-hint {
+            color: var(--td-faint);
+            font-size: .74rem;
+            line-height: 1.7;
+            padding: 2px 4px;
+        }
+
+        .td-page-body .td-spec {
+            padding: 12px;
+        }
+
+        .td-page-body .td-spec-opts button {
+            min-height: 40px;
+            border-radius: 10px;
+            border: 1px solid var(--td-line);
+            background: rgba(255, 255, 255, .05);
+            color: #dbe6f5;
+            transition: border-color .16s var(--td-ease), background .16s var(--td-ease), transform .16s var(--td-ease);
+        }
+
+        .td-page-body .td-spec-opts button:hover {
+            border-color: rgba(95, 227, 192, .5);
+            background: rgba(95, 227, 192, .1);
+            transform: translateY(-1px);
+        }
+
+        .td-page-body .td-spec-foot button {
+            height: 30px;
+            padding: 0 12px;
+            border-radius: 9px;
+            border: 1px solid var(--td-line);
+            background: rgba(255, 255, 255, .04);
+            color: var(--td-muted);
+            font-size: .75rem;
+        }
+
+        .td-page-body .td-spec-tip {
+            color: var(--td-faint);
+        }
+
+        /* ---------- 塔数值表 ---------- */
+        .td-page-body .td-tstats th,
+        .td-page-body .td-tstats td {
+            border-bottom: 1px solid var(--td-line);
+            color: #cbd8e8;
+        }
+
+        .td-page-body .td-tstats thead th {
+            background: rgba(255, 255, 255, .04);
+            color: var(--td-faint);
+        }
+
+        .td-page-body .td-tstats tbody tr:hover td {
+            background: rgba(255, 255, 255, .03);
+        }
+
+        .td-page-body .td-tstats tbody tr.td-tstats-note td {
+            background: rgba(255, 255, 255, .03);
+            color: var(--td-muted);
+        }
+
+        .td-page-body .td-tstats tbody tr.td-tstats-oc td {
+            background: rgba(255, 204, 102, .08);
+            border-left: 3px solid var(--td-gold);
+            color: var(--td-muted);
+        }
+
+        /* ---------- 入场动画 ---------- */
+        .td-page-body .td-head,
+        .td-page-body .td-hud,
+        .td-page-body .td-next,
+        .td-page-body .td-stage,
+        .td-page-body .td-command-stack {
+            animation: tdRise .5s var(--td-ease) both;
+        }
+
+        .td-page-body .td-hud {
+            animation-delay: .05s;
+        }
+
+        .td-page-body .td-stage {
+            animation-delay: .1s;
+        }
+
+        .td-page-body .td-command-stack {
+            animation-delay: .16s;
+        }
+
+        @keyframes tdRise {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: none;
+            }
+        }
+
+        .td-page-body .td-mode-btn.is-on {
+            animation: tdGlow 3.2s ease-in-out infinite;
+        }
+
+        @keyframes tdGlow {
+
+            0%,
+            100% {
+                box-shadow: 0 8px 20px -10px rgba(255, 106, 74, .9), inset 0 1px 0 rgba(255, 255, 255, .4);
+            }
+
+            50% {
+                box-shadow: 0 10px 26px -8px rgba(255, 106, 74, 1), inset 0 1px 0 rgba(255, 255, 255, .55);
+            }
+        }
+
+        /* ---------- 响应式 ---------- */
+        /* 桌面端站点有常驻左侧导航栏（≥1024px）：恢复 body 左侧留白，内容在剩余区域居中 */
+        @media (min-width: 1024px) {
+            body.td-page-body:has(.nav-drawer) {
+                padding-left: var(--sidebar-w, 15rem);
+            }
+        }
+
+        @media (max-width: 1180px) {
+            .td-layout {
+                grid-template-columns: minmax(0, 1fr);
+            }
+
+            .td-page-body .td-wrap {
+                max-width: 900px;
+            }
+        }
+
+        @media (max-width: 900px) {
+            .td-page-body .td-hud {
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+            }
+        }
+
+        /* 闯关列表页：没有对局内容，布局收成单列，数值表 / 存档面板占满宽度 */
+        .td-levels:not([hidden])~.td-layout {
+            grid-template-columns: minmax(0, 1fr);
+        }
+
+        @media (max-width: 720px) {
+            .td-page-body .td-wrap {
+                padding: 12px 12px 28px;
+            }
+
+            .td-page-body .td-hud {
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+                gap: 8px;
+            }
+
+            .td-page-body .td-stat {
+                padding: 8px 10px;
+            }
+
+            .td-page-body .td-stat b {
+                font-size: 16px;
+            }
+
+            .td-page-body .td-stage {
+                padding: 6px;
+                border-radius: 14px;
+            }
+
+            .td-page-body .td-overlay {
+                inset: 6px;
+            }
+
+            .td-page-body .td-controls {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+
+            .td-page-body .td-level-grid {
+                grid-template-columns: repeat(5, minmax(0, 1fr));
+            }
+
+            .td-page-body .td-skills {
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+            }
+
+            .td-title-copy small {
+                display: none;
+            }
+        }
+
+        /* ---------- 降低动效 ---------- */
+        @media (prefers-reduced-motion: reduce) {
+            .td-page-body .td-head,
+            .td-page-body .td-hud,
+            .td-page-body .td-next,
+            .td-page-body .td-stage,
+            .td-page-body .td-command-stack,
+            .td-page-body .td-mode-btn.is-on {
+                animation: none !important;
+            }
+        }
+
+        /* ---------- 浅色主题回退：保持对比度，不硬套深色 ---------- */
+        html[data-theme="light"] .td-page-body,
+        html.light .td-page-body,
+        body.light .td-page-body {
+            --td-ink: #eef2f8;
+            --td-surface: #ffffff;
+            --td-surface-2: #f4f7fb;
+            --td-surface-3: #e9eff7;
+            --td-line: rgba(15, 30, 50, .12);
+            --td-line-strong: rgba(15, 30, 50, .22);
+            --td-text: #14202e;
+            --td-muted: #52647a;
+            --td-faint: #7a8b9f;
+            --td-accent: #e2552b;
+            --td-accent-2: #d92b47;
+            --td-teal: #0e9478;
+            --td-gold: #b4740d;
+            --td-violet: #6c5bd8;
+            color: var(--td-text);
+            background:
+                radial-gradient(1100px 620px at 8% -10%, rgba(255, 122, 77, .1), transparent 62%),
+                radial-gradient(900px 640px at 104% -6%, rgba(14, 148, 120, .08), transparent 58%),
+                linear-gradient(rgba(15, 30, 50, .04) 1px, transparent 1px) 0 0/64px 64px,
+                linear-gradient(90deg, rgba(15, 30, 50, .04) 1px, transparent 1px) 0 0/64px 64px,
+                var(--td-ink);
+        }
+
+        html[data-theme="light"] .td-page-body .game-auth-header,
+        html.light .td-page-body .game-auth-header {
+            background: rgba(255, 255, 255, .78);
+        }
+
+        html[data-theme="light"] .td-page-body .td-title-copy strong,
+        html.light .td-page-body .td-title-copy strong {
+            color: #182634;
+        }
+
+        html[data-theme="light"] .td-page-body .td-stat b,
+        html.light .td-page-body .td-stat b {
+            color: #172433;
+        }
+
+        html[data-theme="light"] .td-page-body .td-tower-btn,
+        html.light .td-page-body .td-tower-btn,
+        html[data-theme="light"] .td-page-body .td-skill-btn,
+        html.light .td-page-body .td-skill-btn,
+        html[data-theme="light"] .td-page-body .td-controls button,
+        html.light .td-page-body .td-controls button {
+            color: #1c2b3c;
+        }
+
+        html[data-theme="light"] .td-page-body .td-overlay,
+        html.light .td-page-body .td-overlay {
+            background:
+                radial-gradient(circle at 50% 0%, rgba(255, 122, 77, .12), transparent 52%),
+                rgba(238, 243, 250, .84);
+        }
+
+        html[data-theme="light"] .td-page-body .td-overlay h2,
+        html.light .td-page-body .td-overlay h2 {
+            background: linear-gradient(180deg, #1d2b3a 20%, #b84a24);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+
+        html[data-theme="light"] .td-page-body .td-overlay .td-big,
+        html.light .td-page-body .td-overlay .td-big {
+            color: #182634;
+            text-shadow: none;
+        }
+
+        /* 浅色主题：覆盖深色主题里写死的浅色文字，保证对比度 */
+        html[data-theme="light"] .td-page-body .td-tstats>summary,
+        html[data-theme="light"] .td-page-body .td-save>summary,
+        html[data-theme="light"] .td-page-body .td-tinfo>summary,
+        html.light .td-page-body .td-tstats>summary,
+        html.light .td-page-body .td-save>summary,
+        html.light .td-page-body .td-tinfo>summary {
+            color: #33465c;
+        }
+
+        html[data-theme="light"] .td-page-body .td-tstats>summary:hover,
+        html[data-theme="light"] .td-page-body .td-save>summary:hover,
+        html.light .td-page-body .td-tstats>summary:hover,
+        html.light .td-page-body .td-save>summary:hover {
+            color: #16202c;
+            background: rgba(15, 30, 50, .04);
+        }
+
+        html[data-theme="light"] .td-page-body .td-tstats th,
+        html[data-theme="light"] .td-page-body .td-tstats td,
+        html.light .td-page-body .td-tstats th,
+        html.light .td-page-body .td-tstats td {
+            color: #243447;
+            border-bottom-color: var(--td-line);
+        }
+
+        html[data-theme="light"] .td-page-body .td-ti-name,
+        html.light .td-page-body .td-ti-name {
+            color: #1a2837;
+        }
+
+        html[data-theme="light"] .td-page-body .td-ti-acts button,
+        html[data-theme="light"] .td-page-body .td-save button,
+        html.light .td-page-body .td-ti-acts button,
+        html.light .td-page-body .td-save button {
+            color: #243447;
+            background: rgba(15, 30, 50, .05);
+            border-color: var(--td-line);
+        }
+
+        html[data-theme="light"] .td-page-body .td-ti-acts button[data-act="upgrade"],
+        html.light .td-page-body .td-ti-acts button[data-act="upgrade"] {
+            color: #0a6b57;
+            background: rgba(14, 148, 120, .1);
+            border-color: rgba(14, 148, 120, .35);
+        }
+
+        html[data-theme="light"] .td-page-body .td-ti-acts button[data-act="oc"],
+        html.light .td-page-body .td-ti-acts button[data-act="oc"] {
+            color: #8a5a05;
+            background: rgba(180, 116, 13, .1);
+            border-color: rgba(180, 116, 13, .35);
+        }
+
+        html[data-theme="light"] .td-page-body .td-ti-acts button[data-act="sell"],
+        html.light .td-page-body .td-ti-acts button[data-act="sell"] {
+            color: #c0263c;
+        }
+
+        html[data-theme="light"] .td-page-body .td-save textarea,
+        html.light .td-page-body .td-save textarea {
+            color: #1b2a3a;
+            background: #ffffff;
+        }
+
+        html[data-theme="light"] .td-page-body .td-lv,
+        html[data-theme="light"] .td-page-body .td-spec-opts button,
+        html.light .td-page-body .td-lv,
+        html.light .td-page-body .td-spec-opts button {
+            color: #1c2b3c;
+            background: linear-gradient(180deg, rgba(255, 255, 255, .9), rgba(255, 255, 255, .6));
+        }
+
+        html[data-theme="light"] .td-page-body .td-resume,
+        html.light .td-page-body .td-resume {
+            color: var(--td-text);
+        }
+
+        html[data-theme="light"] .td-page-body .td-resume button,
+        html.light .td-page-body .td-resume button {
+            color: #0a6b57;
+            background: rgba(14, 148, 120, .12);
+            border-color: rgba(14, 148, 120, .35);
+        }
+
+        html[data-theme="light"] .td-page-body .td-resume button.td-secondary,
+        html.light .td-page-body .td-resume button.td-secondary {
+            color: var(--td-text);
+            background: rgba(15, 30, 50, .05);
+            border-color: var(--td-line);
+        }
+
+        html[data-theme="light"] .td-page-body .td-boss-name,
+        html.light .td-page-body .td-boss-name {
+            color: #c0263c;
+            text-shadow: none;
+        }
+
+        html[data-theme="light"] .td-page-body .td-overlay button.td-secondary,
+        html.light .td-page-body .td-overlay button.td-secondary {
+            color: #1c2b3c;
+            background: rgba(15, 30, 50, .06);
+            border-color: var(--td-line);
+        }
+
+        html[data-theme="light"] .td-page-body .td-overlay p,
+        html.light .td-page-body .td-overlay p {
+            color: #52647a;
+        }
+
+        html[data-theme="light"] .td-page-body .td-tower-btn:hover,
+        html[data-theme="light"] .td-page-body .td-controls button:hover:not(:disabled),
+        html.light .td-page-body .td-tower-btn:hover,
+        html.light .td-page-body .td-controls button:hover:not(:disabled) {
+            color: #16202c;
+        }
+
+        html[data-theme="light"] .td-page-body .td-mode-btn:hover,
+        html.light .td-page-body .td-mode-btn:hover {
+            color: #1c2b3c;
+            background: rgba(15, 30, 50, .05);
+        }
+
+        html[data-theme="light"] .td-page-body .td-tstats tbody tr.td-tstats-oc td,
+        html.light .td-page-body .td-tstats tbody tr.td-tstats-oc td {
+            color: #52647a;
+        }
     </style>
     <script src="/src/auth-header.js" type="module"></script>
     <script src="lib/ui/init.mjs" type="module"></script>
@@ -1384,7 +2693,7 @@
          若只写裸路径，升级后会出现「新 HTML + 旧 JS」错配 —— 旧 JS 找不到新 HTML 里的元素，
          启动直接抛错、画布全白。带版本号后每次发版都是新 URL，必然重新下载。
          **每次发版请同步改这里的 v**（与 src/version.js 保持一致）。 -->
-    <script src="/src/pages/tower-defense.js?v=1.6.27" type="module"></script>
+    <script src="/src/pages/tower-defense.js?v=1.7.4" type="module"></script>
 </head>
 
 <body class="td-page-body">
@@ -1398,7 +2707,7 @@
 
     <main class="td-wrap">
         <header class="td-head">
-            <h1 class="td-title"><span aria-hidden="true">🏰</span>塔防</h1>
+            <h1 class="td-title"><span class="td-title-mark" aria-hidden="true">✦</span><span class="td-title-copy"><strong>塔防</strong><small>NEBULA BASTION · ORBITAL DEFENSE</small></span></h1>
             <div class="td-modes" aria-label="模式切换">
                 <button class="td-mode-btn is-on" id="tdModeEndless">无尽模式</button>
                 <button class="td-mode-btn" id="tdModeLevel">闯关模式</button>
@@ -1443,6 +2752,8 @@
         </section>
 
         <!-- 画布 + 结算浮层 -->
+        <div class="td-layout">
+        <div class="td-battle-col">
         <section class="td-stage" id="tdStage">
             <canvas id="tdCanvas" width="768" height="448"></canvas>
 
@@ -1466,6 +2777,31 @@
             <summary>所有塔数值表（Lv.1–3 明细 + Lv.4–100 汇总）</summary>
             <div class="td-tstats-scroll" id="tdTowerStatsBody"></div>
         </details>
+
+        <p class="td-hint" id="tdHint">
+            点击空格子放塔 · 下方清单列出场上每座塔，行内可直接升级、超频或删除 · 点塔看射程圈 · 画布上的金环 = 已超频（50% 成功保留等级，失败降 5 级） · 敌人走到右侧终点扣 1 点生命
+        </p>
+
+        <!-- 存档导出 / 导入：默认收起。存档码 = 'TD1-' + base64(JSON)，文件 = 同一份 progress JSON -->
+        <details class="td-save" id="tdSaveBox">
+            <summary>存档导出 / 导入</summary>
+            <div class="td-save-body">
+                <div class="td-save-acts">
+                    <button type="button" id="tdBtnExportCode">导出存档码</button>
+                    <button type="button" id="tdBtnExportFile">下载存档文件</button>
+                </div>
+                <textarea id="tdSaveOut" readonly rows="3" placeholder="点「导出存档码」后，存档码会显示在这里（已全选，可直接复制）"></textarea>
+                <textarea id="tdSaveIn" rows="3" placeholder="把存档码粘贴到这里，再点「导入存档码」"></textarea>
+                <div class="td-save-acts">
+                    <button type="button" id="tdBtnImportCode">导入存档码</button>
+                    <input type="file" id="tdSaveFile" accept=".json,application/json">
+                </div>
+                <p class="td-save-msg" id="tdSaveMsg">导入只合并更好的记录（解锁关数 / 各关最好波数 / 最高波数 / 较新的无尽进度），不会覆盖你已有的成绩。</p>
+            </div>
+        </details>
+        </div>
+
+        <aside class="td-command-stack" aria-label="指挥面板">
 
         <!-- 主动技能栏：塔栏之上一整行 6 个按钮，只在无尽模式出现（闯关模式整行 hidden）。
              按钮由 buildSkillBar() 按 SKILLS 现生成：名字 / 花费 / 解锁波次 / 冷却都来自模块，
@@ -1541,27 +2877,8 @@
             <p class="td-boss-more" id="tdBossMore" hidden></p>
         </section>
 
-        <p class="td-hint" id="tdHint">
-            点击空格子放塔 · 下方清单列出场上每座塔，行内可直接升级、超频或删除 · 点塔看射程圈 · 画布上的金环 = 已超频（50% 成功保留等级，失败降 5 级） · 敌人走到右侧终点扣 1 点生命
-        </p>
-
-        <!-- 存档导出 / 导入：默认收起。存档码 = 'TD1-' + base64(JSON)，文件 = 同一份 progress JSON -->
-        <details class="td-save" id="tdSaveBox">
-            <summary>存档导出 / 导入</summary>
-            <div class="td-save-body">
-                <div class="td-save-acts">
-                    <button type="button" id="tdBtnExportCode">导出存档码</button>
-                    <button type="button" id="tdBtnExportFile">下载存档文件</button>
-                </div>
-                <textarea id="tdSaveOut" readonly rows="3" placeholder="点「导出存档码」后，存档码会显示在这里（已全选，可直接复制）"></textarea>
-                <textarea id="tdSaveIn" rows="3" placeholder="把存档码粘贴到这里，再点「导入存档码」"></textarea>
-                <div class="td-save-acts">
-                    <button type="button" id="tdBtnImportCode">导入存档码</button>
-                    <input type="file" id="tdSaveFile" accept=".json,application/json">
-                </div>
-                <p class="td-save-msg" id="tdSaveMsg">导入只合并更好的记录（解锁关数 / 各关最好波数 / 最高波数 / 较新的无尽进度），不会覆盖你已有的成绩。</p>
-            </div>
-        </details>
+        </aside>
+        </div>
     </main>
 
     <!-- 登录模态框（main.js 的 #globalLoginBtn 需要它） -->
