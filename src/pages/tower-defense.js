@@ -3200,6 +3200,19 @@ function mergeProgress(cur, inc) {
  * 不碰 DOM），动态 import 只在浏览器里、且只在用户点了导入时才执行，不破坏这个性质。
  */
 function offerImportedRun(run) {
+  // 确认期间必须暂停当前对局：弹窗背后如果还在推进，可能先结算失败并 clearEndlessRun，
+  // 用户再点「现在切换」时导入的进度已经被清掉，表现为「导入成功却用不了」。
+  const wasPaused = state.paused;
+  if (!state.paused) {
+    state.paused = true;
+    ui.btnPause.textContent = '继续';
+    ui.btnPause.classList.add('is-on');
+  }
+  const thaw = () => {   // 取消分支：恢复弹窗前的暂停状态
+    state.paused = wasPaused;
+    ui.btnPause.textContent = wasPaused ? '继续' : '暂停';
+    ui.btnPause.classList.toggle('is-on', wasPaused);
+  };
   (async () => {
     try {
       const { showConfirm } = await import('/lib/ui/popup.mjs');
@@ -3207,23 +3220,26 @@ function offerImportedRun(run) {
         eyebrow: '导入存档',
         title: '要用这份无尽进度吗？',
         text: '存档里有第 ' + run.wave + ' 波的无尽进度（金币 ' + run.gold + ' / 生命 ' + run.lives
-          + ' / 塔 ' + run.towers.length + ' 座）。现在切换会放弃当前这局；'
-          + '不切换的话这份进度会被当前这局覆盖，所以这里只有两个选择。',
+          + ' / 塔 ' + run.towers.length + ' 座）。确认期间当前对局已暂停。'
+          + '现在切换会放弃当前这局；不切换则继续当前这局，并丢弃这份导入的无尽进度。',
         buttons: ['现在切换', '不切换'],
-        button_style: ['primary', 'tp']
+        button_style: ['primary', 'tp'],
+        dismissible: false   // 只有两个明确选择，避免误关弹窗把导入进度清掉
       });
       // showConfirm 返回倒序索引：buttons 为 ['现在切换','不切换'] 时，切换 = 1
       if (choice === 1) {
-        resumeEndlessRun();
+        resumeEndlessRun();   // 内部 resetGame 会恢复暂停状态；syncView 会把界面切回战场
         saveMsg('已切换到导入的无尽进度（第 ' + run.wave + ' 波）', false);
         return;
       }
-      // 不切换：明确丢掉，避免「以为留着、其实下一波就被覆盖」的错觉
+      // 不切换：恢复原对局（弹窗期间的暂停），并按约定丢掉导入的无尽进度
+      thaw();
       clearEndlessRun();
       saveMsg('已保留当前这局；导入的无尽进度未采用（关卡解锁与最高波数仍已导入）', false);
     } catch (err) {
       // 弹窗不可用（极端情况）：保守起见直接切过去，否则这份进度会立刻被覆盖掉
       console.warn('[tower-defense] 导入后续玩询问失败，改为直接切换：', err);
+      thaw();
       resumeEndlessRun();
     }
   })();
@@ -3243,18 +3259,25 @@ function applyImport(raw) {
   hudCache.best = -1;                                    // 让 syncHud 强制重写这一格
   if (ui.levelGrid && state.mode === 'level' && !state.inRun) buildLevelGrid();
   state.resumeDone = false;                              // 导入的记录也算「还没问过」
-  maybeAwaitResume();
   syncHud();
 
-  // 对局进行中：续玩提示不会自己出现（见 offerImportedRun 的注释），改为当场询问
   const run = resumableRun();
+  if (!run) {
+    saveMsg('导入成功：解锁 ' + progress.unlocked + ' 关 · 无尽最高 ' + progress.endlessBest + ' 波 · 无可继续的无尽进度', false);
+    return true;
+  }
+  // 对局进行中：当场询问是否切换（弹窗期间当前对局会被暂停）；其余状态没有需要保护的对局，
+  // 直接切入导入的无尽进度，不再出现「提示导入成功、却找不到继续入口」。
   const midRun = state.inRun && !state.gameOver && state.wave > 0;
-  if (run && midRun) offerImportedRun(run);
-
-  saveMsg('导入成功：解锁 ' + progress.unlocked + ' 关 · 无尽最高 ' + progress.endlessBest + ' 波 · '
-    + (!run ? '无可继续的无尽进度'
-      : midRun ? '含第 ' + run.wave + ' 波的无尽进度（已保存，见弹窗/下次打开时提示）'
-        : '含可继续的无尽进度'), false);
+  if (!midRun) {
+    resumeEndlessRun();
+    saveMsg('导入成功：已切换到第 ' + run.wave + ' 波的无尽进度（解锁 ' + progress.unlocked
+      + ' 关 · 无尽最高 ' + progress.endlessBest + ' 波）', false);
+    return true;
+  }
+  saveMsg('导入成功：解锁 ' + progress.unlocked + ' 关 · 无尽最高 ' + progress.endlessBest
+    + ' 波 · 含第 ' + run.wave + ' 波的无尽进度（请确认是否切换）', false);
+  offerImportedRun(run);
   return true;
 }
 
@@ -3518,6 +3541,7 @@ function resumeEndlessRun() {
   ui.btnPause.textContent = '暂停'; ui.btnPause.classList.remove('is-on');
   ui.btnSpeed.textContent = '1x'; ui.btnSpeed.classList.remove('is-on');
   if (ui.resumeBar) ui.resumeBar.hidden = true;
+  syncView();            // 从关卡列表 / 结算浮层 / 导入后直接切入对局时，把视图一并切回战场
   syncTowerButtons(); syncHud();
 }
 
