@@ -261,6 +261,23 @@ function bindAccentPicker() {
 document.addEventListener('DOMContentLoaded', () => {
   loadProfile();
 
+  // 四季主题入口不依赖登录态；全站属性与元旦开关由 auth-header 模块同步。
+  const seasonalButton = document.getElementById('seasonalToggleBtn');
+  const seasonalStatus = document.getElementById('seasonalStatus');
+  const seasonLabels = { spring: '春日·新芽', summer: '盛夏·晴光', autumn: '秋日·金叶', winter: '冬日·霜雪' };
+  const refreshSeasonalControl = () => {
+    let enabled = false;
+    try { enabled = localStorage.getItem('mlttc-seasonal') === 'on'; } catch { /* 存储禁用时保持关闭显示，页面其它设置仍可用。 */ }
+    const season = document.documentElement.getAttribute('data-mlttc-season');
+    if (seasonalButton) { seasonalButton.textContent = enabled ? '关闭四季外观' : '开启四季外观'; seasonalButton.setAttribute('aria-pressed', String(enabled)); }
+    if (seasonalStatus) seasonalStatus.textContent = season ? '✦ ' + (seasonLabels[season] || seasonLabels.winter) : (enabled ? '元旦主题优先显示' : '四季主题当前关闭');
+  };
+  refreshSeasonalControl();
+  // 点击和持久化由 seasonal-theme.js 唯一负责；账户页只订阅已应用状态。
+  window.addEventListener('mlttc:seasonal-change', refreshSeasonalControl);
+  window.addEventListener('mlttc:newyear-change', refreshSeasonalControl);
+  window.addEventListener('storage', refreshSeasonalControl);
+
   // 主题颜色（依赖 auth-header.js 的 window.MLTTC_ACCENT 桥接）
   // auth-header.js 与 account.js 均为 module，加载顺序由 HTML 中 <script> 顺序决定，
   // 但 DOMContentLoaded 触发时两个模块的顶层代码都已执行完毕，桥接必然就绪。

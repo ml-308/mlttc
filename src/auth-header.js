@@ -15,6 +15,7 @@
  * 依赖：/lib/ui/message.mjs、/src/nav.js
  */
 import './new-year.js';
+import './seasonal-theme.js';
 import './consent.js';
 import './nav.js';
 import './version-check.js';

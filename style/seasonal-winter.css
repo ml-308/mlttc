@@ -1,0 +1,104 @@
+/* Winter visual layer — decorative only; preserves the active accent and light/dark tokens. */
+html[data-mlttc-season="winter"] body {
+  background-image:
+    radial-gradient(ellipse 36rem 27rem at 94% -5%, rgba(157, 203, 235, .19), transparent 72%),
+    radial-gradient(ellipse 31rem 28rem at -8% 38%, rgba(173, 213, 233, .13), transparent 72%),
+    linear-gradient(155deg, rgba(231, 244, 251, .13), transparent 48%);
+  background-attachment: fixed;
+}
+
+/* A thin aurora glint at the header edge; decorative and never intercepts input. */
+html[data-mlttc-season="winter"] hcw-body-header {
+  position: relative;
+  isolation: isolate;
+  box-shadow: 0 1px 0 rgba(126, 174, 206, .26), 0 10px 34px rgba(99, 151, 188, .075);
+}
+html[data-mlttc-season="winter"] hcw-body-header::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 10% auto;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(172, 223, 243, .68), rgba(192, 207, 247, .52), rgba(172, 223, 243, .2), transparent);
+  transform-origin: center;
+  animation: winter-aurora 12s ease-in-out infinite alternate;
+}
+
+html[data-mlttc-season="winter"] hcw-card {
+  border-color: rgba(131, 171, 199, .29);
+  box-shadow: 0 8px 28px rgba(76, 119, 151, .045), inset 0 1px 0 rgba(255, 255, 255, .3);
+}
+html[data-mlttc-season="winter"] hcw-card-title::after {
+  content: "  ❄";
+  display: inline-block;
+  color: #77a5c6;
+  font-size: .78em;
+  transform-origin: 55% 55%;
+  animation: winter-snow-glint 8s ease-in-out infinite;
+}
+html[data-mlttc-season="winter"] .logo-text {
+  text-shadow: 0 2px 18px rgba(136, 184, 213, .2);
+}
+html[data-mlttc-season="winter"] .seasonal-settings {
+  background: linear-gradient(125deg, var(--bg-card), color-mix(in srgb, #b9d9ec 8%, var(--bg-hover)));
+  border-color: rgba(131, 171, 199, .3);
+}
+
+/* Quiet frost motes: low contrast, fixed behind content and non-interactive. */
+html[data-mlttc-season="winter"] body::before,
+html[data-mlttc-season="winter"] body::after {
+  content: "";
+  position: fixed;
+  z-index: 0;
+  pointer-events: none;
+  top: -1.5rem;
+  width: .34rem;
+  height: .34rem;
+  border-radius: 50%;
+  background: rgba(183, 215, 234, .72);
+  box-shadow: 0 0 10px rgba(165, 207, 232, .36);
+  animation: winter-flurry 24s linear infinite;
+}
+html[data-mlttc-season="winter"] body::before { left: 18vw; animation-delay: -11s; }
+html[data-mlttc-season="winter"] body::after {
+  left: 76vw;
+  width: .24rem;
+  height: .24rem;
+  opacity: .65;
+  animation-delay: -19s;
+  animation-duration: 29s;
+}
+
+html[data-mlttc-season="winter"] :is(button, a, input, select, textarea):focus-visible {
+  outline-color: #82afcc;
+  outline-offset: 3px;
+}
+
+@keyframes winter-aurora {
+  from { opacity: .48; transform: scaleX(.72); }
+  to { opacity: .95; transform: scaleX(1); }
+}
+@keyframes winter-snow-glint {
+  0%, 76%, 100% { transform: rotate(0) scale(1); }
+  84% { transform: rotate(18deg) scale(1.12); }
+  91% { transform: rotate(-10deg) scale(1.03); }
+}
+@keyframes winter-flurry {
+  0% { transform: translate3d(0, -2vh, 0); opacity: 0; }
+  12% { opacity: .48; }
+  48% { transform: translate3d(3vw, 48vh, 0); }
+  84% { opacity: .32; }
+  100% { transform: translate3d(-2vw, 106vh, 0); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-mlttc-season="winter"] hcw-body-header::after,
+  html[data-mlttc-season="winter"] hcw-card-title::after,
+  html[data-mlttc-season="winter"] body::before,
+  html[data-mlttc-season="winter"] body::after {
+    animation: none !important;
+  }
+  html[data-mlttc-season="winter"] body::before,
+  html[data-mlttc-season="winter"] body::after { display: none; }
+}

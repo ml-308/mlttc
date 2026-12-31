@@ -1,4 +1,9 @@
 @import url('./new-year.css');
+@import url('./seasonal.css');
+@import url('./seasonal-spring.css');
+@import url('./seasonal-summer.css');
+@import url('./seasonal-autumn.css');
+@import url('./seasonal-winter.css');
 
 :root {
     /* ===== 配色（浅色主题，默认） =====

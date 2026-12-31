@@ -1,0 +1,94 @@
+/* Spring: a quiet garden at first light. Decorative layers only; palette tokens stay user-owned. */
+html[data-mlttc-season="spring"] body {
+  background-image:
+    radial-gradient(ellipse at 6% 2%, rgba(160, 216, 174, .14), transparent 31rem),
+    radial-gradient(ellipse at 94% 4%, rgba(244, 190, 207, .12), transparent 28rem),
+    radial-gradient(ellipse at 50% 100%, rgba(246, 222, 172, .09), transparent 38rem);
+  background-attachment: fixed;
+}
+
+/* Fine morning light along the header; avoid changing its text or controls. */
+html[data-mlttc-season="spring"] hcw-body-header {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  box-shadow: 0 1px 0 rgba(105, 159, 117, .18), 0 10px 30px rgba(71, 126, 88, .055);
+}
+html[data-mlttc-season="spring"] hcw-body-header::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(112deg, transparent 12%, rgba(255, 255, 255, .24) 48%, transparent 75%);
+  background-size: 220% 100%;
+  animation: spring-morning-glow 18s ease-in-out infinite alternate;
+}
+
+html[data-mlttc-season="spring"] hcw-card {
+  border-color: color-mix(in srgb, var(--border) 78%, #85b991 22%);
+  box-shadow: 0 8px 24px rgba(54, 107, 68, .035);
+  transition: border-color .35s ease, box-shadow .35s ease, transform .35s ease;
+}
+html[data-mlttc-season="spring"] hcw-card:hover {
+  border-color: color-mix(in srgb, var(--border) 58%, #79aa82 42%);
+  box-shadow: 0 12px 28px rgba(54, 107, 68, .075);
+}
+html[data-mlttc-season="spring"] hcw-card-title::after {
+  content: "  ✿";
+  display: inline-block;
+  color: #78a981;
+  font-size: .72em;
+  transform-origin: 50% 75%;
+  animation: spring-blossom 7s ease-in-out infinite;
+}
+
+/* A small petal drift in the page margin, never over content or controls. */
+html[data-mlttc-season="spring"] body::before {
+  content: "";
+  position: fixed;
+  z-index: 0;
+  top: 18vh;
+  left: max(1.2rem, calc((100vw - 76rem) / 2));
+  width: .42rem;
+  height: .7rem;
+  border-radius: 100% 0 100% 0;
+  background: rgba(224, 151, 174, .22);
+  box-shadow: 0 0 10px rgba(224, 151, 174, .12);
+  pointer-events: none;
+  animation: spring-petal-drift 13s ease-in-out infinite;
+}
+
+@keyframes spring-morning-glow {
+  from { background-position: 100% 0; opacity: .4; }
+  to { background-position: 0 0; opacity: .8; }
+}
+@keyframes spring-blossom {
+  0%, 82%, 100% { transform: rotate(0) scale(1); }
+  90% { transform: rotate(-10deg) scale(1.08); }
+  96% { transform: rotate(7deg) scale(1.03); }
+}
+@keyframes spring-petal-drift {
+  0%, 100% { transform: translate3d(0, -1vh, 0) rotate(-15deg); opacity: .35; }
+  50% { transform: translate3d(1.1rem, 7vh, 0) rotate(35deg); opacity: .75; }
+}
+
+html[data-mlttc-season="spring"][data-theme="dark"] body {
+  background-image:
+    radial-gradient(ellipse at 6% 2%, rgba(103, 161, 119, .12), transparent 31rem),
+    radial-gradient(ellipse at 94% 4%, rgba(183, 112, 139, .095), transparent 28rem),
+    radial-gradient(ellipse at 50% 100%, rgba(172, 137, 71, .06), transparent 38rem);
+}
+html[data-mlttc-season="spring"][data-theme="dark"] hcw-body-header::after {
+  background-image: linear-gradient(112deg, transparent 12%, rgba(255, 255, 255, .08) 48%, transparent 75%);
+}
+html[data-mlttc-season="spring"][data-theme="dark"] hcw-card {
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .08);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-mlttc-season="spring"] hcw-body-header::after,
+  html[data-mlttc-season="spring"] hcw-card-title::after,
+  html[data-mlttc-season="spring"] body::before { animation: none !important; }
+  html[data-mlttc-season="spring"] hcw-card { transition: none !important; }
+}

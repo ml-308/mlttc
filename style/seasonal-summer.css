@@ -1,0 +1,62 @@
+/* 夏季独立视觉层：只在夏季属性启用时生效，不重定义 accent 或主题明暗变量。 */
+html[data-mlttc-season="summer"] body {
+  background-image:
+    radial-gradient(ellipse 38rem 25rem at 96% -7%, rgba(255, 207, 112, .20), transparent 72%),
+    radial-gradient(ellipse 34rem 30rem at -8% 42%, rgba(90, 190, 205, .12), transparent 72%),
+    linear-gradient(155deg, rgba(255, 250, 232, .18), transparent 42%);
+  background-attachment: fixed;
+}
+
+/* 一道轻柔晴光落在页头边缘；不遮挡交互，也不依赖图片资源。 */
+html[data-mlttc-season="summer"] hcw-body-header {
+  position: relative;
+  isolation: isolate;
+  box-shadow: 0 1px 0 rgba(225, 177, 83, .28), 0 10px 34px rgba(181, 145, 71, .075);
+}
+html[data-mlttc-season="summer"] hcw-body-header::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 12% auto;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(255, 211, 125, .7), rgba(122, 201, 205, .45), transparent);
+  transform-origin: center;
+  animation: summer-breeze 9s ease-in-out infinite alternate;
+}
+
+html[data-mlttc-season="summer"] hcw-card {
+  border-color: rgba(190, 160, 91, .29);
+  box-shadow: 0 8px 28px rgba(92, 119, 105, .045), inset 0 1px 0 rgba(255, 255, 255, .32);
+}
+html[data-mlttc-season="summer"] hcw-card-title::after {
+  content: "  ☼";
+  display: inline-block;
+  color: #c58a2f;
+  font-size: .78em;
+  transform-origin: 55% 55%;
+  animation: summer-sun-glint 7s ease-in-out infinite;
+}
+
+/* 表单与可点击控件沿用原有主题色，仅增加淡金色聚焦环。 */
+html[data-mlttc-season="summer"] :is(button, a, input, select, textarea):focus-visible {
+  outline-color: #c58a2f;
+  outline-offset: 3px;
+}
+
+@keyframes summer-breeze {
+  from { opacity: .55; transform: scaleX(.76); }
+  to { opacity: 1; transform: scaleX(1); }
+}
+@keyframes summer-sun-glint {
+  0%, 78%, 100% { transform: rotate(0deg) scale(1); }
+  84% { transform: rotate(12deg) scale(1.08); }
+  90% { transform: rotate(-8deg) scale(1.02); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-mlttc-season="summer"] hcw-body-header::after,
+  html[data-mlttc-season="summer"] hcw-card-title::after {
+    animation: none !important;
+  }
+}

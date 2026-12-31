@@ -1,0 +1,29 @@
+/* 四季外观以专属属性驱动；主色、accent 与明暗主题完全不变。 */
+html[data-mlttc-season="spring"] body { background-image: radial-gradient(ellipse at 8% 5%, rgba(147, 206, 164, .17), transparent 38%), radial-gradient(ellipse at 92% 8%, rgba(245, 192, 209, .14), transparent 34%); }
+html[data-mlttc-season="spring"] hcw-body-header { box-shadow: 0 1px 0 rgba(102, 157, 116, .22), 0 8px 28px rgba(74, 128, 89, .06); }
+html[data-mlttc-season="spring"] hcw-card { border-color: rgba(112, 163, 124, .24); }
+html[data-mlttc-season="spring"] hcw-card-title::after { content: "  ✿"; color: #72a77b; font-size: .75em; }
+html[data-mlttc-season="summer"] body { background-image: radial-gradient(ellipse at 90% 2%, rgba(248, 204, 104, .18), transparent 38%), radial-gradient(ellipse at 5% 30%, rgba(99, 187, 199, .12), transparent 34%); }
+html[data-mlttc-season="summer"] hcw-body-header { box-shadow: 0 1px 0 rgba(228, 172, 69, .26), 0 8px 30px rgba(226, 176, 71, .07); }
+html[data-mlttc-season="summer"] hcw-card { border-color: rgba(213, 174, 89, .28); }
+html[data-mlttc-season="summer"] hcw-card-title::after { content: "  ☼"; color: #d59b36; font-size: .78em; }
+html[data-mlttc-season="autumn"] body { background-image: radial-gradient(ellipse at 10% 6%, rgba(213, 131, 75, .16), transparent 38%), radial-gradient(ellipse at 90% 35%, rgba(191, 158, 83, .11), transparent 34%); }
+html[data-mlttc-season="autumn"] hcw-body-header { box-shadow: 0 1px 0 rgba(171, 111, 64, .24), 0 8px 30px rgba(153, 97, 54, .06); }
+html[data-mlttc-season="autumn"] hcw-card { border-color: rgba(181, 129, 77, .25); }
+html[data-mlttc-season="autumn"] hcw-card-title::after { content: "  ❧"; color: #b97943; font-size: .78em; }
+html[data-mlttc-season="winter"] body { background-image: radial-gradient(ellipse at 88% 4%, rgba(155, 192, 224, .18), transparent 39%), radial-gradient(ellipse at 8% 32%, rgba(192, 219, 235, .13), transparent 34%); }
+html[data-mlttc-season="winter"] hcw-body-header { box-shadow: 0 1px 0 rgba(115, 158, 192, .25), 0 8px 30px rgba(106, 151, 190, .06); }
+html[data-mlttc-season="winter"] hcw-card { border-color: rgba(131, 171, 199, .27); }
+html[data-mlttc-season="winter"] hcw-card-title::after { content: "  ❄"; color: #77a5c6; font-size: .78em; }
+html[data-mlttc-season] hcw-card { transition: border-color .35s ease, box-shadow .35s ease; }
+.seasonal-settings { padding: .8rem .9rem; border: 1px solid var(--border-light); border-radius: 14px; background: linear-gradient(125deg, var(--bg-card), var(--bg-hover)); }
+.seasonal-heading, .seasonal-actions { display: flex; align-items: center; justify-content: space-between; gap: .65rem; }
+.seasonal-heading { font-size: .82rem; font-weight: 600; color: var(--text-primary); }
+.seasonal-caption, .seasonal-note { color: var(--text-muted); font-size: .68rem; font-weight: 400; }
+.seasonal-actions { justify-content: flex-start; margin-top: .5rem; flex-wrap: wrap; }
+#seasonalToggleBtn { border: 1px solid var(--border); border-radius: 999px; padding: .32rem .8rem; transition: transform .2s, box-shadow .2s; }
+#seasonalToggleBtn:hover { transform: translateY(-1px); box-shadow: 0 5px 14px rgba(36, 52, 43, .1); }
+#seasonalStatus { font-size: .72rem; color: var(--text-secondary); }
+.seasonal-note { margin: .45rem 0 0; }
+.seasonal-divider { height: 1px; background: var(--border-light); margin: .15rem 0; }
+@media (prefers-reduced-motion: reduce) { html[data-mlttc-season] *, #seasonalToggleBtn { transition-duration: .01ms !important; } }

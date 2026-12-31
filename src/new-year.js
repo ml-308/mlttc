@@ -21,8 +21,12 @@ function writeEnabled(value) {
 
 function applyAttribute(value) {
   const html = document.documentElement;
-  if (value) html.setAttribute(ATTRIBUTE, 'on');
-  else html.removeAttribute(ATTRIBUTE);
+  if (value) {
+    html.setAttribute(ATTRIBUTE, 'on');
+    // 元旦外观优先，互斥移除四季渲染属性（保留用户的四季开关偏好）。
+    html.removeAttribute('data-mlttc-season');
+  } else html.removeAttribute(ATTRIBUTE);
+  window.dispatchEvent(new CustomEvent('mlttc:newyear-change', { detail: { enabled: Boolean(value) } }));
 }
 
 function updateButton(button) {

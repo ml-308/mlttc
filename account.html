@@ -67,6 +67,9 @@
         <hcw-card style="margin-top: 1rem;">
             <hcw-card-title style="font-size: 1.1rem;">个人设置</hcw-card-title>
             <div style="display: flex; flex-direction: column; gap: 0.6rem; margin-top: 0.25rem;">
+                <!-- 四季外观入口：无登录依赖 -->
+                <section class="seasonal-settings" aria-labelledby="seasonalTitle"><div class="seasonal-heading"><span id="seasonalTitle">四季外观</span><span class="seasonal-caption">依浏览器当地日期自动更迭</span></div><div class="seasonal-actions"><hcw-button id="seasonalToggleBtn" flat aria-pressed="false">开启四季外观</hcw-button><span id="seasonalStatus" aria-live="polite"></span></div><p class="seasonal-note">与元旦特别主题互斥；保留主题颜色与明暗设置。</p></section>
+                <div class="seasonal-divider"></div>
                 <!-- 主题颜色选择 -->
                 <div style="display: flex; flex-direction: column; gap: 0.5rem;">
                     <span style="font-size: 0.75rem; color: var(--text-secondary); font-weight: 500;">主题颜色</span>

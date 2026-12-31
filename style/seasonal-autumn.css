@@ -1,0 +1,44 @@
+/* Autumn editorial layer — decorative only; never redefines accent or theme tokens. */
+html[data-mlttc-season="autumn"] body {
+  background-image: radial-gradient(ellipse at 8% 0%, rgba(214, 133, 78, .18), transparent 35%), radial-gradient(ellipse at 95% 22%, rgba(219, 174, 91, .13), transparent 31%), linear-gradient(180deg, rgba(248, 226, 195, .035), transparent 42%);
+  background-attachment: fixed;
+}
+html[data-mlttc-season="autumn"] hcw-body-header {
+  box-shadow: 0 1px 0 rgba(162, 99, 55, .24), 0 10px 34px rgba(161, 94, 48, .075);
+}
+html[data-mlttc-season="autumn"] hcw-card {
+  border-color: color-mix(in srgb, #b97943 23%, var(--border-light));
+  box-shadow: 0 8px 28px rgba(116, 72, 43, .045);
+}
+html[data-mlttc-season="autumn"] hcw-card-title::after {
+  content: "  ❧"; color: #b97943; font-size: .76em; font-weight: 500;
+}
+html[data-mlttc-season="autumn"] .logo-text { text-shadow: 0 2px 18px rgba(202, 124, 65, .2); }
+html[data-mlttc-season="autumn"] .seasonal-settings {
+  background: linear-gradient(125deg, var(--bg-card), color-mix(in srgb, #d59b62 8%, var(--bg-hover)));
+  border-color: rgba(177, 116, 66, .28);
+}
+/* Soft leaf silhouettes: generated in CSS so no network asset or SVG script is needed. */
+html[data-mlttc-season="autumn"] body::before,
+html[data-mlttc-season="autumn"] body::after {
+  content: ""; position: fixed; z-index: 0; pointer-events: none; top: -3rem;
+  width: 1.2rem; height: 1.2rem; opacity: .48;
+  background: linear-gradient(135deg, #dc9a50, #a84f35);
+  border-radius: 2px 85% 2px 85%;
+  filter: drop-shadow(0 3px 5px rgba(120, 65, 36, .16));
+  transform: rotate(34deg);
+  animation: autumn-leaf-drift 19s ease-in-out infinite;
+}
+html[data-mlttc-season="autumn"] body::before { left: 12vw; animation-delay: -8s; }
+html[data-mlttc-season="autumn"] body::after { left: 79vw; width: .85rem; height: .85rem; opacity: .34; animation-delay: -15s; animation-duration: 24s; }
+@keyframes autumn-leaf-drift {
+  0% { transform: translate3d(0, -2vh, 0) rotate(12deg); opacity: 0; }
+  12% { opacity: .42; }
+  48% { transform: translate3d(4vw, 50vh, 0) rotate(175deg); }
+  82% { opacity: .3; }
+  100% { transform: translate3d(-2vw, 108vh, 0) rotate(340deg); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-mlttc-season="autumn"] body::before,
+  html[data-mlttc-season="autumn"] body::after { animation: none; display: none; }
+}
