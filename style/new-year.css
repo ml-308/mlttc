@@ -1,0 +1,409 @@
+/* 元旦特别主题：仅在 html[data-mlttc-newyear="on"] 时生效。 */
+html[data-mlttc-newyear="on"] body {
+    --primary: #c8102e;
+    --on-primary: #ffffff;
+    --primary-hl: #a90d27;
+    --on-primary-hl: #ffffff;
+    --primary-light: #f3c969;
+    --primary-dark: #9f1028;
+    --primary-bg: rgba(200, 16, 46, .11);
+    --primary-surface: rgba(243, 201, 105, .12);
+    --primary-ink: #a10f27;
+    --accent: #8a5a00;
+    --accent-hover: #684300;
+    --accent-light: rgba(212, 160, 23, .14);
+    --success: #147044;
+    --success-light: #ffffff;
+    --danger: #b4232e;
+    --danger-light: #ffffff;
+    --warning: #8a5a00;
+    --warning-light: #ffffff;
+    --warning-ink: #704800;
+    --text-primary: #29221b;
+    --text-secondary: #51463a;
+    --text-muted: #625649;
+    --text-placeholder: #706255;
+    --border: #d8cbb4;
+    --border-light: #e8ddc9;
+    --link-color: #9f1028;
+    --shadow-focus: 0 0 0 3px rgba(212, 160, 23, .48);
+    --button-bg: rgba(116, 76, 23, .09);
+    --button-color: #29221b;
+    --button-fill-bg: #c8102e;
+    --button-fill-color: #ffffff;
+    --button-bg-hl: rgba(200, 16, 46, .13);
+    --button-color-hl: #741020;
+    --button-color-disabled: #756b60;
+    --input-bg: rgba(255, 252, 244, .78);
+    --input-color: #29221b;
+    --input-bg-hl: #fffdf8;
+    --input-color-hl: #211a14;
+    --bg-page: #faf5e9;
+    --on-bg-page: #29221b;
+    --bg-card: #fffdf8;
+    --bg-input: rgba(255, 252, 244, .78);
+    --bg-hover: #f8efdc;
+    --glass-bg: rgba(255, 251, 241, .9);
+    --glass-text: #29221b;
+    --glass-inner-hl: rgba(255, 255, 255, .6);
+    --glass-inner-dl: rgba(116, 76, 23, .06);
+    --footer-bg: #f1e8d7;
+    --footer-text: #51463a;
+    --nav-bg: rgba(250, 245, 233, .9);
+    --nav-text: #29221b;
+    background-color: var(--bg-page);
+    background-image:
+        radial-gradient(ellipse at 12% 8%, rgba(243, 201, 105, .18), transparent 36rem),
+        radial-gradient(ellipse at 88% 22%, rgba(200, 16, 46, .055), transparent 34rem);
+    background-attachment: fixed;
+}
+
+html[data-mlttc-newyear="on"][data-theme="dark"] body {
+    --primary: #f0445e;
+    --on-primary: #23080c;
+    --primary-hl: #ff7182;
+    --on-primary-hl: #23080c;
+    --primary-light: #f3c969;
+    --primary-dark: #c8102e;
+    --primary-bg: rgba(240, 68, 94, .17);
+    --primary-surface: rgba(243, 201, 105, .1);
+    --primary-ink: #ff8795;
+    --accent: #f3c969;
+    --accent-hover: #ffe09a;
+    --accent-light: rgba(243, 201, 105, .14);
+    --success: #43b982;
+    --success-light: #081b12;
+    --danger: #ff7182;
+    --danger-light: #25070c;
+    --warning: #f3c969;
+    --warning-light: #241a05;
+    --warning-ink: #f3c969;
+    --text-primary: #f6eee1;
+    --text-secondary: #d7c9b6;
+    --text-muted: #c0b09b;
+    --text-placeholder: #b7a58e;
+    --border: #514335;
+    --border-light: #3b3228;
+    --link-color: #ff8795;
+    --shadow-focus: 0 0 0 3px rgba(243, 201, 105, .48);
+    --button-bg: rgba(255, 255, 255, .09);
+    --button-color: #f6eee1;
+    --button-fill-bg: #f0445e;
+    --button-fill-color: #23080c;
+    --button-bg-hl: rgba(243, 201, 105, .15);
+    --button-color-hl: #fff4d8;
+    --button-color-disabled: #9b8b78;
+    --input-bg: rgba(255, 255, 255, .07);
+    --input-color: #f6eee1;
+    --input-bg-hl: rgba(255, 255, 255, .12);
+    --input-color-hl: #ffffff;
+    --bg-page: #17120f;
+    --on-bg-page: #f6eee1;
+    --bg-card: #211a15;
+    --bg-input: rgba(255, 255, 255, .07);
+    --bg-hover: #2c2119;
+    --glass-bg: rgba(27, 21, 17, .92);
+    --glass-text: #f6eee1;
+    --glass-inner-hl: rgba(255, 255, 255, .08);
+    --glass-inner-dl: rgba(0, 0, 0, .18);
+    --footer-bg: #1d1712;
+    --footer-text: #d7c9b6;
+    --nav-bg: rgba(27, 21, 17, .93);
+    --nav-text: #f6eee1;
+    background-color: var(--bg-page);
+    background-image:
+        radial-gradient(ellipse at 12% 8%, rgba(243, 201, 105, .09), transparent 36rem),
+        radial-gradient(ellipse at 88% 22%, rgba(200, 16, 46, .1), transparent 34rem);
+    background-attachment: fixed;
+}
+
+@media (prefers-color-scheme: dark) {
+    html[data-mlttc-newyear="on"]:not([data-theme]) body {
+        --primary: #f0445e;
+        --on-primary: #23080c;
+        --primary-hl: #ff7182;
+        --on-primary-hl: #23080c;
+        --primary-light: #f3c969;
+        --primary-dark: #c8102e;
+        --primary-bg: rgba(240, 68, 94, .17);
+        --primary-surface: rgba(243, 201, 105, .1);
+        --primary-ink: #ff8795;
+        --accent: #f3c969;
+        --accent-hover: #ffe09a;
+        --accent-light: rgba(243, 201, 105, .14);
+        --success: #43b982;
+        --success-light: #081b12;
+        --danger: #ff7182;
+        --danger-light: #25070c;
+        --warning: #f3c969;
+        --warning-light: #241a05;
+        --warning-ink: #f3c969;
+        --text-primary: #f6eee1;
+        --text-secondary: #d7c9b6;
+        --text-muted: #c0b09b;
+        --text-placeholder: #b7a58e;
+        --border: #514335;
+        --border-light: #3b3228;
+        --link-color: #ff8795;
+        --shadow-focus: 0 0 0 3px rgba(243, 201, 105, .48);
+        --button-bg: rgba(255, 255, 255, .09);
+        --button-color: #f6eee1;
+        --button-fill-bg: #f0445e;
+        --button-fill-color: #23080c;
+        --button-bg-hl: rgba(243, 201, 105, .15);
+        --button-color-hl: #fff4d8;
+        --button-color-disabled: #9b8b78;
+        --input-bg: rgba(255, 255, 255, .07);
+        --input-color: #f6eee1;
+        --input-bg-hl: rgba(255, 255, 255, .12);
+        --input-color-hl: #ffffff;
+        --bg-page: #17120f;
+        --on-bg-page: #f6eee1;
+        --bg-card: #211a15;
+        --bg-input: rgba(255, 255, 255, .07);
+        --bg-hover: #2c2119;
+        --glass-bg: rgba(27, 21, 17, .92);
+        --glass-text: #f6eee1;
+        --glass-inner-hl: rgba(255, 255, 255, .08);
+        --glass-inner-dl: rgba(0, 0, 0, .18);
+        --footer-bg: #1d1712;
+        --footer-text: #d7c9b6;
+        --nav-bg: rgba(27, 21, 17, .93);
+        --nav-text: #f6eee1;
+        background-color: var(--bg-page);
+        background-image:
+            radial-gradient(ellipse at 12% 8%, rgba(243, 201, 105, .09), transparent 36rem),
+            radial-gradient(ellipse at 88% 22%, rgba(200, 16, 46, .1), transparent 34rem);
+        background-attachment: fixed;
+    }
+}
+
+html[data-mlttc-newyear="on"] body::before,
+html[data-mlttc-newyear="on"] body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+}
+
+html[data-mlttc-newyear="on"] body::before {
+    background-image:
+        radial-gradient(2px 2px at 8% 18%, rgba(212, 160, 23, .58) 50%, transparent 100%),
+        radial-gradient(1.5px 1.5px at 21% 67%, rgba(200, 16, 46, .38) 50%, transparent 100%),
+        radial-gradient(2px 2px at 42% 32%, rgba(212, 160, 23, .5) 50%, transparent 100%),
+        radial-gradient(1px 1px at 68% 76%, rgba(200, 16, 46, .38) 50%, transparent 100%),
+        radial-gradient(2px 2px at 89% 42%, rgba(212, 160, 23, .52) 50%, transparent 100%);
+    background-size: 380px 320px;
+    opacity: .58;
+    animation: ny-dust 18s ease-in-out infinite alternate;
+}
+
+html[data-mlttc-newyear="on"] body::after {
+    background:
+        radial-gradient(ellipse at 4% 24%, rgba(243, 201, 105, .12), transparent 20rem),
+        radial-gradient(ellipse at 95% 70%, rgba(200, 16, 46, .07), transparent 23rem);
+    opacity: .75;
+    animation: ny-glow 22s ease-in-out infinite alternate;
+}
+
+html[data-mlttc-newyear="on"] hcw-body-header,
+html[data-mlttc-newyear="on"] [hcw-body-header] {
+    background-color: var(--nav-bg);
+    background-image: linear-gradient(100deg, rgba(243, 201, 105, .08), transparent 45%, rgba(200, 16, 46, .035));
+}
+
+html[data-mlttc-newyear="on"] hcw-body-header::after,
+html[data-mlttc-newyear="on"] [hcw-body-header]::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: 2px;
+    pointer-events: none;
+    background: linear-gradient(90deg, #c8102e, #f3c969 48%, #d4a017 72%, #c8102e);
+    background-size: 200% 100%;
+    animation: ny-sheen 12s linear infinite;
+}
+
+html[data-mlttc-newyear="on"] hcw-body-header .logo-text,
+html[data-mlttc-newyear="on"] [hcw-body-header] .logo-text {
+    color: #a10f27;
+    background: linear-gradient(100deg, #9f1028 5%, #a06e08 45%, #c8102e 72%, #9f1028 95%);
+    background-size: 220% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: ny-sheen 14s linear infinite;
+}
+
+html[data-mlttc-newyear="on"] hcw-body-header .logo-text::after,
+html[data-mlttc-newyear="on"] [hcw-body-header] .logo-text::after {
+    content: " · 元旦快乐";
+    color: #704800;
+    -webkit-text-fill-color: #704800;
+    font-size: .68em;
+    font-weight: 600;
+    letter-spacing: .02em;
+    background: none;
+}
+
+@media (max-width: 640px) {
+    html[data-mlttc-newyear="on"] hcw-body-header .logo-text::after,
+    html[data-mlttc-newyear="on"] [hcw-body-header] .logo-text::after { content: none; }
+}
+
+/* 深色页头提高品牌渐变与祝福文字亮度，避免暗底吞色。 */
+html[data-mlttc-newyear="on"][data-theme="dark"] hcw-body-header .logo-text,
+html[data-mlttc-newyear="on"][data-theme="dark"] [hcw-body-header] .logo-text {
+    color: #ffe2a0;
+    background-image: linear-gradient(100deg, #ffb8b8 5%, #ffe2a0 45%, #ff8795 72%, #ffb8b8 95%);
+}
+
+html[data-mlttc-newyear="on"][data-theme="dark"] hcw-body-header .logo-text::after,
+html[data-mlttc-newyear="on"][data-theme="dark"] [hcw-body-header] .logo-text::after {
+    color: #ffe2a0;
+    -webkit-text-fill-color: #ffe2a0;
+}
+
+@media (prefers-color-scheme: dark) {
+    html[data-mlttc-newyear="on"]:not([data-theme]) hcw-body-header .logo-text,
+    html[data-mlttc-newyear="on"]:not([data-theme]) [hcw-body-header] .logo-text {
+        color: #ffe2a0;
+        background-image: linear-gradient(100deg, #ffb8b8 5%, #ffe2a0 45%, #ff8795 72%, #ffb8b8 95%);
+    }
+
+    html[data-mlttc-newyear="on"]:not([data-theme]) hcw-body-header .logo-text::after,
+    html[data-mlttc-newyear="on"]:not([data-theme]) [hcw-body-header] .logo-text::after {
+        color: #ffe2a0;
+        -webkit-text-fill-color: #ffe2a0;
+    }
+}
+
+html[data-mlttc-newyear="on"] hcw-hero > h1 {
+    position: relative;
+    display: inline-block;
+    color: #a10f27;
+    background: linear-gradient(100deg, #9f1028 8%, #a06e08 48%, #c8102e 76%, #9f1028);
+    background-size: 220% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: ny-sheen 12s linear infinite;
+}
+
+html[data-mlttc-newyear="on"] hcw-hero > h1::after {
+    content: "";
+    display: block;
+    width: 2.4rem;
+    height: 3px;
+    margin: .55rem auto 0;
+    border-radius: 9px;
+    background: linear-gradient(90deg, #c8102e, #f3c969, #d4a017);
+}
+
+html[data-mlttc-newyear="on"] h1:not(hcw-hero > h1) {
+    color: var(--text-primary);
+    text-decoration-color: var(--accent);
+    text-decoration-thickness: .08em;
+    text-underline-offset: .18em;
+}
+
+html[data-mlttc-newyear="on"] hcw-card,
+html[data-mlttc-newyear="on"] [hcw-card] {
+    border-color: rgba(212, 160, 23, .34);
+}
+
+html[data-mlttc-newyear="on"] hcw-card::before,
+html[data-mlttc-newyear="on"] [hcw-card]::before {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    top: 0;
+    left: 1rem;
+    right: 1rem;
+    height: 2px;
+    pointer-events: none;
+    border-radius: 0 0 2px 2px;
+    background: linear-gradient(90deg, #c8102e, #f3c969 52%, #d4a017);
+}
+
+html[data-mlttc-newyear="on"] hcw-card:not(.form-card):hover,
+html[data-mlttc-newyear="on"] [hcw-card]:not(.form-card):hover {
+    border-color: rgba(212, 160, 23, .62);
+    box-shadow: 0 10px 26px rgba(138, 90, 0, .12), 0 0 0 1px rgba(243, 201, 105, .12);
+}
+
+html[data-mlttc-newyear="on"] hcw-button[primary],
+html[data-mlttc-newyear="on"] [hcw-button][primary] { filter: drop-shadow(0 2px 4px rgba(159, 16, 40, .16)); }
+
+html[data-mlttc-newyear="on"] .nav-drawer { border-right-color: rgba(212, 160, 23, .55); }
+html[data-mlttc-newyear="on"] .nav-drawer .logo-text { color: var(--nav-text); background: none; -webkit-text-fill-color: currentColor; animation: none; }
+html[data-mlttc-newyear="on"] .nav-item.is-active { background: var(--primary); color: var(--on-primary); }
+html[data-mlttc-newyear="on"] .nav-item.is-active:hover { background: var(--primary-hl); color: var(--on-primary-hl); }
+html[data-mlttc-newyear="on"] #headerAuthArea.game-auth-header { box-shadow: inset 0 -2px 0 rgba(212, 160, 23, .72); }
+
+/* JS 注入的开关始终保持可见，主题装饰仅由 aria-pressed 状态强化。 */
+#newYearToggleBtn {
+    width: var(--touch-target-lg);
+    height: var(--touch-target-lg);
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-md);
+    background-color: var(--button-bg);
+    color: var(--nav-text);
+    font-size: 1.05rem;
+    line-height: 1;
+    flex-shrink: 0;
+    cursor: pointer;
+    transition: var(--transition-fast);
+    transition-property: transform, background-color, color, box-shadow, border-color;
+}
+
+#newYearToggleBtn:hover { background-color: var(--button-bg-hl); transform: scale(1.05); }
+#newYearToggleBtn:active { transform: scale(.95); }
+#newYearToggleBtn[aria-pressed="true"] {
+    background-color: var(--button-bg);
+    color: var(--button-color);
+    border: 1px solid #d4a017;
+    box-shadow: 0 0 0 2px rgba(243, 201, 105, .18), 0 2px 10px rgba(159, 16, 40, .16);
+}
+#newYearToggleBtn[aria-pressed="true"]:hover { background-color: var(--button-bg-hl); }
+
+html[data-mlttc-newyear="on"] #newYearToggleBtn[aria-pressed="true"] {
+    background-color: var(--button-bg);
+    color: var(--nav-text);
+    border-color: #d4a017;
+    box-shadow: 0 0 0 2px rgba(243, 201, 105, .2), 0 2px 12px rgba(159, 16, 40, .22);
+}
+
+#newYearToggleBtn.ny-pop { animation: ny-pop 480ms cubic-bezier(.34, 1.56, .64, 1); }
+
+@keyframes ny-dust {
+    from { opacity: .35; transform: translate3d(0, 0, 0); }
+    to { opacity: .68; transform: translate3d(0, -8px, 0); }
+}
+@keyframes ny-glow {
+    from { opacity: .45; transform: scale(1); }
+    to { opacity: .82; transform: scale(1.025); }
+}
+@keyframes ny-sheen { to { background-position: -220% 0; } }
+@keyframes ny-pop {
+    0% { transform: scale(.9); }
+    65% { transform: scale(1.12); }
+    100% { transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html[data-mlttc-newyear="on"] body::before,
+    html[data-mlttc-newyear="on"] body::after,
+    html[data-mlttc-newyear="on"] hcw-body-header::after,
+    html[data-mlttc-newyear="on"] [hcw-body-header]::after,
+    html[data-mlttc-newyear="on"] hcw-body-header .logo-text,
+    html[data-mlttc-newyear="on"] [hcw-body-header] .logo-text,
+    html[data-mlttc-newyear="on"] hcw-hero > h1,
+    #newYearToggleBtn.ny-pop {
+        animation: none;
+    }
+}

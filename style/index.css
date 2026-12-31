@@ -91,6 +91,21 @@ hcw-hero h1 {
     margin: 0 0 1rem;
 }
 
+/* 元旦祝福语：常年可见，颜色跟随站点主色 / 元旦主题 */
+.hero-greeting {
+    display: inline-block;
+    max-width: 34rem;
+    margin: 0 0 .85rem;
+    padding: .45rem .95rem;
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius-full);
+    background: var(--bg-hover);
+    color: var(--primary-ink);
+    font-size: var(--text-body);
+    font-weight: 600;
+    line-height: var(--leading-body);
+}
+
 .hero-meta {
     font-size: var(--text-caption);
     line-height: var(--leading-caption);
