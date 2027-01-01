@@ -188,6 +188,7 @@ const e_timetest=document.getElementById("exec-timetest");
 
 //草稿 UI（见 timetable.html 的 .draft-bar / .snap-panel）
 const draftSaveBtn=document.getElementById("draft-save-btn");
+const draftStageBtn=document.getElementById("draft-stage-btn");
 const draftRestoreBtn=document.getElementById("draft-restore-btn");
 const draftStatusEl=document.getElementById("draft-status");
 const autoSaveToggle=document.getElementById("draft-autosave");
@@ -454,6 +455,18 @@ clean.addEventListener("click", cleanall);
 // 「清空表单」按钮要连草稿一起清。只挂在按钮点击上，不能写进 cleanall()：
 // cleanall() 在上传成功后的流程里也会被程序调用，在那里删草稿等于「失败也删」
 clean.addEventListener("click", clearDraftOnReset);
+
+// 「暂存」：立即把当前内容写入单份草稿；不提交服务端，也不要求开启自动保存。
+if(draftStageBtn){
+    draftStageBtn.addEventListener("click", ()=>{
+        if(!saveDraft(draftPage, undefined, draftFields())){
+            showMessage('暂存失败（浏览器可能禁用了本地存储）', true);
+            return;
+        }
+        setDraftStatus(`已暂存 · ${formatClock(Date.now())}`);
+        showMessage('时刻表内容已暂存到本机', false);
+    });
+}
 
 // 「保存快照」：把当前表单存成一份存档（自动保存不会往快照列表里加，只能由用户点这里）
 if(draftSaveBtn){
