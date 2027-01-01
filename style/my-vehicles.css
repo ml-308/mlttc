@@ -3,6 +3,11 @@
 .vehicle-owner-status[data-status="rejected"] { color: var(--danger); }
 .vehicle-owner-status[data-status="approved"] { color: var(--success); }
 .vehicle-owner-status[data-status="pending"] { color: var(--warning); }
+.vehicle-owner-actions { justify-content: flex-end; gap: .5rem; margin-top: .25rem; }
+.vehicle-owner-actions hcw-button { min-width: 5rem; font-size: .82rem; }
+#vehicle-edit-card .grid-2col { margin-bottom: .75rem; }
+#vehicle-edit-card textarea { min-height: 7rem; resize: vertical; }
+#vehicle-edit-status { color: var(--danger); }
 .my-vehicle-reports { display: grid; gap: .75rem; }
 .vehicle-report-item {
   padding: .875rem 1rem;

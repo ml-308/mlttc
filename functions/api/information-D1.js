@@ -185,10 +185,66 @@ async function submit(request, env, actor, body) {
     return jsonError('暂时无法生成车辆 ID，请重试', 503);
 }
 
+async function updateOwnVehicle(request, env, actor, body) {
+    const id = typeof body.id === 'string' ? body.id : '';
+    if (!isVehicleId(id)) return jsonError('车辆 ID 应为 12 位数字', 400);
+    const { record, errors } = validateVehicle(body.item, options.powertrain);
+    if (errors.length) return jsonError(errors[0].message, 400, { field: errors[0].field });
+    const limited = await enforceRateLimit(request, env, { ...LIMITS.vehicleWrite, suffix: 'user:' + actor.id });
+    if (limited) return limited;
+    const hash = await fingerprint(record);
+    const now = new Date().toISOString();
+    const columns = VEHICLE_FIELDS.map((field) => field.toUpperCase());
+    const sets = [...columns.map((column) => `${column} = ?`), 'FINGERPRINT = ?', 'PASS = 0', 'PASSER = NULL', 'WRITETIME = ?', 'PASSTIME = NULL'];
+    try {
+        const statements = [
+            env.mlttcd.prepare('UPDATE VEHICLE SET PASS = -1, PASSER = ?, PASSTIME = ? WHERE ID = ? AND WRITER = ?').bind(actor.id, now, id, actor.id),
+            env.mlttcd.prepare(`UPDATE VEHICLE SET ${sets.join(', ')} WHERE ID = ? AND WRITER = ? AND PASS = -1`)
+                .bind(...VEHICLE_FIELDS.map((field) => record[field]), hash, now, id, actor.id),
+        ];
+        const results = await env.mlttcd.batch(statements);
+        const result = results[1];
+        if (!results[0]?.meta || results[0].meta.changes === 0 || !result?.meta || result.meta.changes === 0) {
+            const existing = await env.mlttcd.prepare('SELECT ID FROM VEHICLE WHERE ID = ? AND WRITER = ?').bind(id, actor.id).first();
+            if (!existing) {
+                const any = await env.mlttcd.prepare('SELECT ID FROM VEHICLE WHERE ID = ?').bind(id).first();
+                return any ? jsonError('无权修改此车辆', 403) : jsonError('车辆记录不存在', 404);
+            }
+            return jsonError('车辆记录暂时无法修改，请刷新后重试', 409);
+        }
+        return json({ success: true, id, status: 'pending' });
+    } catch (error) {
+        if (/UNIQUE constraint failed: VEHICLE\.(VIN|FINGERPRINT)/i.test(String(error?.message))) {
+            return jsonError('有车辆记录或 VIN 已存在', 409);
+        }
+        throw error;
+    }
+}
+
+async function deleteOwnVehicle(request, env, actor, body) {
+    const id = typeof body.id === 'string' ? body.id : '';
+    if (!isVehicleId(id)) return jsonError('车辆 ID 应为 12 位数字', 400);
+    const limited = await enforceRateLimit(request, env, { ...LIMITS.remove, suffix: 'user:' + actor.id });
+    if (limited) return limited;
+    const owned = await env.mlttcd.prepare('SELECT ID FROM VEHICLE WHERE ID = ? AND WRITER = ?').bind(id, actor.id).first();
+    if (!owned) {
+        const existing = await env.mlttcd.prepare('SELECT ID FROM VEHICLE WHERE ID = ?').bind(id).first();
+        return existing ? jsonError('无权删除此车辆', 403) : jsonError('车辆记录不存在', 404);
+    }
+    try {
+        await env.mlttcd.prepare('DELETE FROM VEHICLE_REPORT WHERE VEHICLE_ID = ?').bind(id).run();
+    } catch {
+        // VEHICLE_REPORT 是可选迁移；主车辆删除不依赖反馈表已部署。
+    }
+    const result = await env.mlttcd.prepare('DELETE FROM VEHICLE WHERE ID = ? AND WRITER = ?').bind(id, actor.id).run();
+    if (!result.meta || result.meta.changes === 0) return jsonError('车辆记录已变化，请刷新后重试', 409);
+    return json({ success: true, id });
+}
+
 async function route(request, env) {
-    if (!['GET', 'POST'].includes(request.method)) {
+    if (!['GET', 'POST', 'PUT', 'DELETE'].includes(request.method)) {
         const response = jsonError('不支持此请求方法', 405);
-        response.headers.set('Allow', 'GET, POST');
+        response.headers.set('Allow', 'GET, POST, PUT, DELETE');
         return response;
     }
     if (request.method === 'GET' && new URL(request.url).searchParams.get('scope') === 'pending') {
@@ -201,7 +257,7 @@ async function route(request, env) {
         const after = new URL(request.url).searchParams.get('after') ?? '';
         if (after && !isVehicleId(after)) return jsonError('分页游标格式不正确', 400);
         const { results } = await env.mlttcd.prepare(
-            'SELECT ID AS id, COMPANY AS company, BRANCH AS branch, SELFNO AS selfNo, MODEL AS model, PLATE AS plate, VIN AS vin, PASS AS pass, WRITETIME AS writeTime, PASSTIME AS passTime FROM VEHICLE WHERE WRITER = ? AND ID > ? ORDER BY ID LIMIT ?'
+            'SELECT ID AS id, ' + VEHICLE_FIELDS.map((field) => field.toUpperCase() + ' AS ' + field).join(', ') + ', ' + PUBLIC_PLATE + ', PASS AS pass, WRITETIME AS writeTime, PASSTIME AS passTime FROM VEHICLE WHERE WRITER = ? AND ID > ? ORDER BY ID LIMIT ?'
         ).bind(actor.id, after, PAGE_SIZE + 1).all();
         let reports = [];
         try {
@@ -216,7 +272,7 @@ async function route(request, env) {
         const payload = await page.json();
         return json({ ...payload, reports });
     }
-    if (request.method === 'POST') {
+    if (['POST', 'PUT', 'DELETE'].includes(request.method)) {
         if (request.headers.get('Origin') !== new URL(request.url).origin) return jsonError('仅允许同源提交', 403);
         const type = request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase();
         if (type !== 'application/json') return jsonError('仅接受 JSON 请求', 415);
@@ -227,6 +283,8 @@ async function route(request, env) {
     if (actor.response) return actor.response;
     const { body, response } = await readJson(request);
     if (response) return response;
+    if (request.method === 'PUT') return updateOwnVehicle(request, env, actor, body);
+    if (request.method === 'DELETE') return deleteOwnVehicle(request, env, actor, body);
     return submit(request, env, actor, body);
 }
 

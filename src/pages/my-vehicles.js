@@ -1,4 +1,8 @@
 import { vehicleRequest } from '/lib/vehicle-api.mjs';
+import { showConfirm } from '/lib/ui/popup.mjs';
+import { showMessage } from '/lib/ui/message.mjs';
+import { FIELD_LABELS, VEHICLE_FIELDS, REQUIRED_FIELDS, validateVehicle } from '/lib/vehicle-record.mjs';
+import { loadVehicleData } from '/lib/data/vehicle-data.mjs';
 
 const $ = (id) => document.getElementById(id);
 const loading = $('my-vehicles-loading');
@@ -7,7 +11,13 @@ const error = $('my-vehicles-error');
 const list = $('my-vehicles-list');
 const moreButton = $('my-vehicles-more');
 const reports = $('my-vehicle-reports');
-const CACHE_KEY = 'my_vehicles_cache';
+const editCard = $('vehicle-edit-card');
+const editForm = $('vehicle-edit-form');
+const editStatus = $('vehicle-edit-status');
+const editSubmit = $('vehicle-edit-submit');
+let editingId = null;
+let powertrainConfig = null;
+const CACHE_KEY = 'my_vehicles_cache_v2';
 let cursor = null;
 let controller = null;
 let loadingMore = false;
@@ -65,7 +75,19 @@ function card(item, index) {
   const state = makeText('span', 'vehicle-owner-status', statusText(item));
   state.dataset.status = isRejected(item) ? 'rejected' : Number(item.pass) === 1 ? 'approved' : 'pending';
   footer.append(id, state);
-  article.append(heading, metadata, footer);
+  const actions = document.createElement('div');
+  actions.className = 'result-item-actions vehicle-owner-actions';
+  const editButton = document.createElement('hcw-button');
+  editButton.setAttribute('flat', '');
+  editButton.textContent = '修改车辆';
+  const deleteButton = document.createElement('hcw-button');
+  deleteButton.setAttribute('flat', '');
+  deleteButton.style.color = 'var(--danger)';
+  deleteButton.textContent = '删除';
+  actions.append(editButton, deleteButton);
+  editButton.addEventListener('click', () => openEditor(item));
+  deleteButton.addEventListener('click', () => removeVehicle(item));
+  article.append(heading, metadata, footer, actions);
   return article;
 }
 
@@ -74,6 +96,111 @@ function renderItems() {
   setHidden(empty, items.length > 0 || Boolean(cursor));
   if (!items.length && !cursor) setHidden(empty, false);
   setHidden(moreButton, !cursor);
+}
+
+function fieldControl(field, value) {
+  const wrapper = document.createElement('div');
+  wrapper.className = 'form-group' + (field === 'remark' || field === 'vin' ? ' full-width' : '');
+  const label = document.createElement('label');
+  const id = 'vehicle-edit-' + field;
+  label.htmlFor = id;
+  label.textContent = FIELD_LABELS[field] + (REQUIRED_FIELDS.includes(field) ? ' *' : '');
+  let input;
+  if (field === 'remark') {
+    input = document.createElement('textarea');
+  } else {
+    input = document.createElement('input');
+    input.type = 'text';
+  }
+  input.id = id;
+  input.name = field;
+  input.value = value ?? '';
+  input.maxLength = field === 'remark' ? 500 : field === 'vin' ? 17 : 100;
+  input.setAttribute('hcw-input', '');
+  input.autocomplete = 'off';
+  wrapper.append(label, input);
+  return wrapper;
+}
+
+function syncEditPowertrain() {
+  if (!powertrainConfig) return;
+  const profileKey = powertrainConfig.byFuel?.[editForm.elements.namedItem('fuelType')?.value] || 'any';
+  const allowed = powertrainConfig.profiles?.[profileKey]?.fields;
+  if (!Array.isArray(allowed)) return;
+  for (const field of ['engine', 'motor', 'battery']) {
+    const input = editForm.elements.namedItem(field);
+    if (!input) continue;
+    const enabled = allowed.includes(field);
+    input.disabled = !enabled;
+    if (!enabled) input.value = '';
+  }
+}
+
+function collectEditRecord() {
+  return Object.fromEntries(VEHICLE_FIELDS.map((field) => [field, editForm.elements.namedItem(field)?.value ?? null]));
+}
+
+function openEditor(item) {
+  editingId = item.id;
+  editForm.replaceChildren(...VEHICLE_FIELDS.map((field) => fieldControl(field, item[field])));
+  const fuel = editForm.elements.namedItem('fuelType');
+  fuel?.addEventListener('input', () => syncEditPowertrain());
+  syncEditPowertrain();
+  editStatus.textContent = '';
+  setHidden(editCard, false);
+  editCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+async function removeVehicle(item) {
+  const confirmed = await showConfirm({
+    text: `确定删除车辆 ${item.id}（${item.model || '未填写车型'}）吗？此操作不可恢复。`,
+    buttons: ['确定删除', '取消'],
+    button_style: ['variant=danger', 'tp'],
+  });
+  if (!confirmed) return;
+  try {
+    await vehicleRequest(null, 'DELETE', { id: item.id });
+    items = items.filter((entry) => entry.id !== item.id);
+    sessionStorage.removeItem(CACHE_KEY);
+    renderItems();
+    showMessage('车辆记录已删除', false);
+  } catch (err) {
+    showMessage(err.message || '删除失败', true);
+  }
+}
+
+async function submitEdit() {
+  if (!editingId || editSubmit.disabled) return;
+  const { record, errors } = validateVehicle(collectEditRecord(), powertrainConfig);
+  if (errors.length) {
+    editStatus.textContent = errors[0].message;
+    editForm.elements.namedItem(errors[0].field)?.focus();
+    return;
+  }
+  const confirmed = await showConfirm({
+    text: `确认修改车辆 ${editingId} 并重新提交审核吗？审核通过后才会重新公开。`,
+    buttons: ['确认提交', '继续修改'],
+    button_style: ['variant=success', 'tp'],
+  });
+  if (!confirmed) return;
+  editSubmit.disabled = true;
+  editStatus.textContent = '正在提交修改…';
+  try {
+    await vehicleRequest(null, 'PUT', { id: editingId, item: record });
+    items = items.map((item) => item.id === editingId
+      ? { ...item, ...record, pass: 0, passTime: null, writeTime: new Date().toISOString() }
+      : item);
+    items.sort((a, b) => level(b) - level(a));
+    sessionStorage.removeItem(CACHE_KEY);
+    renderItems();
+    setHidden(editCard, true);
+    editingId = null;
+    showMessage('修改已提交，等待审核', false);
+  } catch (err) {
+    editStatus.textContent = err.message || '修改提交失败';
+  } finally {
+    editSubmit.disabled = false;
+  }
 }
 
 function renderReports() {
@@ -174,12 +301,29 @@ function restoreCache() {
 }
 
 moreButton.addEventListener('click', () => { void load({ more: true }); });
+editSubmit.addEventListener('click', (event) => { event.preventDefault(); void submitEdit(); });
+$('vehicle-edit-cancel')?.addEventListener('click', () => {
+  editingId = null;
+  setHidden(editCard, true);
+});
+editForm.addEventListener('submit', (event) => { event.preventDefault(); void submitEdit(); });
+editForm.addEventListener('keydown', (event) => {
+  if (event.key !== 'Enter' || event.isComposing || event.target instanceof HTMLTextAreaElement) return;
+  event.preventDefault();
+  void submitEdit();
+});
 $('my-vehicles-refresh')?.addEventListener('click', () => {
   sessionStorage.removeItem(CACHE_KEY);
   void start(true);
 });
 
 async function start(refresh = false) {
+  try {
+    const data = await loadVehicleData();
+    powertrainConfig = data.powertrain || null;
+  } catch {
+    powertrainConfig = null;
+  }
   setHidden(loading, false);
   renderSkeleton();
   try {

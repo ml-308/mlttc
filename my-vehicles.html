@@ -42,6 +42,17 @@
       </div>
     </hcw-card>
 
+    <hcw-card id="vehicle-edit-card" class="hidden" style="margin-top:1rem">
+      <hcw-card-title style="font-size:1.1rem">修改车辆资料</hcw-card-title>
+      <p class="card-lead">保存后车辆资料将重新进入审核。审核通过前不会出现在公开查询中。</p>
+      <form id="vehicle-edit-form" class="grid-2col" novalidate></form>
+      <div class="btn-group">
+        <hcw-button id="vehicle-edit-submit" primary flat>提交修改审核</hcw-button>
+        <hcw-button id="vehicle-edit-cancel">取消</hcw-button>
+      </div>
+      <p id="vehicle-edit-status" role="status" aria-live="polite"></p>
+    </hcw-card>
+
     <hcw-card style="margin-top:1rem">
       <hcw-card-title style="font-size:1.1rem">我的车辆反馈</hcw-card-title>
       <p class="card-lead">你提交的车辆资料问题及处理状态。</p>
