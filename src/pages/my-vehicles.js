@@ -75,6 +75,24 @@ function card(item, index) {
   const state = makeText('span', 'vehicle-owner-status', statusText(item));
   state.dataset.status = isRejected(item) ? 'rejected' : Number(item.pass) === 1 ? 'approved' : 'pending';
   footer.append(id, state);
+  const relatedReports = reportItems.filter((report) => String(report.vehicleId) === String(item.id));
+  const feedback = document.createElement('div');
+  feedback.className = 'vehicle-owner-feedback';
+  if (relatedReports.length) {
+    feedback.append(makeText('strong', '', '车辆问题反馈'));
+    for (const report of relatedReports) {
+      const reportItem = document.createElement('div');
+      reportItem.className = 'vehicle-owner-feedback-item';
+      const reportStatus = makeText('span', 'vehicle-owner-feedback-status', report.status === 'resolved' ? '已处理' : '待处理');
+      reportStatus.dataset.status = report.status === 'resolved' ? 'resolved' : 'open';
+      reportItem.append(
+        reportStatus,
+        makeText('p', '', report.content || ''),
+        makeText('small', '', report.writeTime || '')
+      );
+      feedback.append(reportItem);
+    }
+  }
   const actions = document.createElement('div');
   actions.className = 'result-item-actions vehicle-owner-actions';
   const editButton = document.createElement('hcw-button');
@@ -87,7 +105,9 @@ function card(item, index) {
   actions.append(editButton, deleteButton);
   editButton.addEventListener('click', () => openEditor(item));
   deleteButton.addEventListener('click', () => removeVehicle(item));
-  article.append(heading, metadata, footer, actions);
+  article.append(heading, metadata, footer);
+  if (relatedReports.length) article.append(feedback);
+  article.append(actions);
   return article;
 }
 

@@ -3,6 +3,18 @@
 .vehicle-owner-status[data-status="rejected"] { color: var(--danger); }
 .vehicle-owner-status[data-status="approved"] { color: var(--success); }
 .vehicle-owner-status[data-status="pending"] { color: var(--warning); }
+.vehicle-owner-feedback {
+  padding: .75rem;
+  border-left: 3px solid var(--warning);
+  border-radius: var(--radius-sm);
+  background: var(--bg-hover);
+}
+.vehicle-owner-feedback-item { padding-top: .45rem; margin-top: .45rem; border-top: 1px solid var(--border-light); }
+.vehicle-owner-feedback-item p { margin: .25rem 0; white-space: pre-wrap; }
+.vehicle-owner-feedback-item small { color: var(--text-muted); }
+.vehicle-owner-feedback-status { font-size: var(--text-caption); font-weight: 700; color: var(--warning); }
+.vehicle-owner-feedback-status[data-status="resolved"] { color: var(--success); }
+.vehicle-owner-feedback-item { overflow-wrap: anywhere; }
 .vehicle-owner-actions { justify-content: flex-end; gap: .5rem; margin-top: .25rem; }
 .vehicle-owner-actions hcw-button { min-width: 5rem; font-size: .82rem; }
 #vehicle-edit-card .grid-2col { margin-bottom: .75rem; }
