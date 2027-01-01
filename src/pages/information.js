@@ -5,6 +5,7 @@ import { showConfirm, showDialog } from '/lib/ui/popup.mjs';
 import { createGuard } from '/lib/ui/guard.mjs';
 import { requireLoginForWrite } from '/src/auth-required.js';
 import { vehicleRequest } from '/lib/vehicle-api.mjs';
+import { mountCityPicker } from '/lib/data/city-picker.mjs';
 import {
     FIELD_LABELS, VEHICLE_FIELDS, REQUIRED_FIELDS, DATE_FIELDS, MAX_SEARCH_LENGTH, MAX_IMPORT_ROWS,
     getPowertrainProfile, halfWidth, isUnknownValue, isVehicleId, isVin, isPlatePrefix, isPlateSuffix,
@@ -388,7 +389,12 @@ function resetValidation(root) {
 
 
 /* ─── 查询车辆信息 ──────────────────────────────────────── */
-const searchFields = { city: $('search-city'), vehicle: $('search-vehicle'), vin: $('search-vin'), id: $('search-id') };
+const searchCityPicker = await mountCityPicker('#search-city-picker', {
+    id: 'search-city',
+    placeholder: '输入城市名 / 拼音首字母，如：南京 / nj',
+    ariaLabel: '匹配车辆运营城市',
+});
+const searchFields = { city: searchCityPicker.input, vehicle: $('search-vehicle'), vin: $('search-vin'), id: $('search-id') };
 const searchResult = $('search-result');
 const searchSkeleton = $('vehicle-result-skeleton');
 const resultCount = $('result-count');
@@ -465,7 +471,10 @@ function updateSearchResults() {
 function restoreSearch() {
     const saved = history.state?.vehicleSearch;
     if (panels.search.hidden || !saved?.fields || !saved.query || !Array.isArray(saved.items)) return;
-    for (const [key, input] of Object.entries(searchFields)) input.value = saved.fields[key] ?? '';
+    searchCityPicker.input.value = saved.fields.city ?? '';
+    for (const [key, input] of Object.entries(searchFields)) {
+        if (key !== 'city') input.value = saved.fields[key] ?? '';
+    }
     searchQuery = saved.query;
     searchItems = saved.items;
     searchNext = saved.next;
@@ -495,7 +504,7 @@ function searchParameters() {
         searchFields.id.focus();
         return null;
     }
-    const city = halfWidth(searchFields.city.value).trim();
+    const city = halfWidth(searchCityPicker.getCity()).trim();
     const vehicle = halfWidth(searchFields.vehicle.value).trim();
     const vin = halfWidth(searchFields.vin.value).trim().toUpperCase();
     if (!city && !vehicle && !vin) {
@@ -577,7 +586,8 @@ function handleSearch(more = false) {
 $('submitSearchBtn').addEventListener('click', () => handleSearch());
 nextSearch.addEventListener('click', () => handleSearch(true));
 $('clearSearchBtn').addEventListener('click', () => {
-    Object.values(searchFields).forEach((input) => { input.value = ''; });
+    searchCityPicker.clear();
+    Object.entries(searchFields).forEach(([key, input]) => { if (key !== 'city') input.value = ''; });
     rememberSearch(null);
     clearSearchResult();
     resetValidation(panels.search);

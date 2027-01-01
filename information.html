@@ -37,6 +37,7 @@
 			<hcw-button id="search-btn" class="menu-btn is-active" data-menu="search">查询车辆信息</hcw-button>
 			<hcw-button id="add-btn" class="menu-btn" data-menu="add">添加车辆信息</hcw-button>
 			<hcw-button id="import-btn" class="menu-btn" data-menu="import">批量导入</hcw-button>
+			<hcw-button class="menu-btn" href="/my-vehicles.html">我的车辆</hcw-button>
 		</nav>
 
 		<div class="form-panel">
@@ -45,8 +46,9 @@
 				<p class="card-lead">按城市、车牌/自编号或完整 VIN 查询已审核车辆；填写车辆 ID 时优先精确查找。</p>
 				<div class="grid-2col">
 					<div class="form-group full-width">
-						<label for="search-city">城市</label>
-						<input hcw-input type="text" id="search-city" name="searchCity" maxlength="100" placeholder="例如：海口、南京（仅支持已配置运营城市）" autocomplete="off">
+						<label for="search-city-input">城市</label>
+						<div id="search-city-picker"></div>
+						<p class="lp">可输入城市名或拼音首字母，从候选中选择运营城市。</p>
 					</div>
 					<div class="form-group full-width">
 						<label for="search-vehicle">车牌 / 自编号</label>

@@ -1,0 +1,15 @@
+/* 「我的车辆」沿用车辆结果卡片，补充个人提交状态与反馈列表样式。 */
+.vehicle-owner-status { font-weight: 700; }
+.vehicle-owner-status[data-status="rejected"] { color: var(--danger); }
+.vehicle-owner-status[data-status="approved"] { color: var(--success); }
+.vehicle-owner-status[data-status="pending"] { color: var(--warning); }
+.my-vehicle-reports { display: grid; gap: .75rem; }
+.vehicle-report-item {
+  padding: .875rem 1rem;
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  overflow-wrap: anywhere;
+}
+.vehicle-report-item p { margin: .45rem 0; white-space: pre-wrap; }
+.vehicle-report-item small { color: var(--text-muted); }
