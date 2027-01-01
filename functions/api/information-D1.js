@@ -256,7 +256,7 @@ async function route(request, env) {
         let reports = [];
         try {
             const result = await env.mlttcd.prepare(
-                'SELECT ID AS id, VEHICLE_ID AS vehicleId, CONTENT AS content, STATUS AS status, WRITETIME AS writeTime FROM VEHICLE_REPORT WHERE USER_ID = ? ORDER BY WRITETIME DESC LIMIT 100'
+                'SELECT ID AS id, VEHICLE_ID AS vehicleId, CONTENT AS content, STATUS AS status, RESOLUTION AS resolution, WRITETIME AS writeTime, RESOLVEDTIME AS resolvedTime, RESOLVENOTE AS resolveNote FROM VEHICLE_REPORT WHERE USER_ID = ? ORDER BY WRITETIME DESC LIMIT 100'
             ).bind(actor.id).all();
             reports = result.results ?? [];
         } catch {

@@ -13,16 +13,20 @@ export async function onRequestGet({ request, env }) {
   }
   if (!email) return jsonError('无法确认当前账户', 401);
 
+  const userId = Number(auth.payload.userId);
+  if (!Number.isSafeInteger(userId) || userId <= 0) return jsonError('无法确认当前账户', 401);
+
   const reminders = [];
   const warnings = [];
   try {
     const { results = [] } = await env.mlttcd.prepare(
       `SELECT r.ID AS id, r.TID AS timetableId, r.CONTENT AS content, r.WRITETIME AS writeTime,
-              r.RESOLVENOTE AS resolveNote, t.CITY AS city, t.WAY AS way, t.START AS start, t."END" AS end
+              r.RESOLVENOTE AS resolveNote, r.RESOLUTION AS resolution, r.RESOLVEDTIME AS resolvedTime,
+              t.CITY AS city, t.WAY AS way, t.START AS start, t."END" AS end
        FROM TIMETABLE_REPORT r
        LEFT JOIN TIMETABLE t ON t.ID = r.TID
        WHERE lower(r.EMAIL) = ? AND r.RESOLUTION = 'returned'
-       ORDER BY r.WRITETIME DESC, r.ID DESC LIMIT 100`
+       ORDER BY coalesce(r.RESOLVEDTIME, r.WRITETIME) DESC, r.ID DESC LIMIT 100`
     ).bind(email).all();
     for (const row of results) reminders.push({ type: 'timetable', ...row });
   } catch (error) {
@@ -33,12 +37,13 @@ export async function onRequestGet({ request, env }) {
   try {
     const { results = [] } = await env.mlttcd.prepare(
       `SELECT r.ID AS id, r.VEHICLE_ID AS vehicleId, r.CONTENT AS content, r.WRITETIME AS writeTime,
-              r.STATUS AS status, v.CITY AS city, v.COMPANY AS company, v.MODEL AS model
+              r.STATUS AS status, r.RESOLUTION AS resolution, r.RESOLVEDTIME AS resolvedTime,
+              r.RESOLVENOTE AS resolveNote, v.CITY AS city, v.COMPANY AS company, v.MODEL AS model
        FROM VEHICLE_REPORT r
        LEFT JOIN VEHICLE v ON v.ID = r.VEHICLE_ID
        WHERE r.USER_ID = ? AND r.STATUS = 'open'
-       ORDER BY r.WRITETIME DESC, r.ID DESC LIMIT 100`
-    ).bind(Number(auth.payload.userId)).all();
+       ORDER BY coalesce(r.RESOLVEDTIME, r.WRITETIME) DESC, r.ID DESC LIMIT 100`
+    ).bind(userId).all();
     for (const row of results) reminders.push({ type: 'vehicle', ...row });
   } catch (error) {
     warnings.push('车辆反馈暂不可读取');

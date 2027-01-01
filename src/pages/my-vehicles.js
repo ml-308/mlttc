@@ -90,6 +90,12 @@ function card(item, index) {
         makeText('p', '', report.content || ''),
         makeText('small', '', report.writeTime || '')
       );
+      if (report.status === 'resolved' && ['verified', 'not-actionable'].includes(report.resolution)) {
+        const decision = report.resolution === 'verified' ? '反馈已核实' : '反馈未采纳';
+        reportItem.append(makeText('strong', 'vehicle-report-result', `管理员审核结果：${decision}`));
+        if (report.resolveNote) reportItem.append(makeText('p', 'vehicle-report-result-note', `管理员说明：${report.resolveNote}`));
+        reportItem.append(makeText('small', 'vehicle-report-result-hint', '审核反馈不会自动修改车辆资料。'));
+      }
       feedback.append(reportItem);
     }
   }

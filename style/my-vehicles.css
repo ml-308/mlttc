@@ -15,6 +15,9 @@
 .vehicle-owner-feedback-status { font-size: var(--text-caption); font-weight: 700; color: var(--warning); }
 .vehicle-owner-feedback-status[data-status="resolved"] { color: var(--success); }
 .vehicle-owner-feedback-item { overflow-wrap: anywhere; }
+.vehicle-report-result { display: block; margin-top: .5rem; color: var(--primary-ink); }
+.vehicle-report-result-note { padding-left: .6rem; border-left: 2px solid var(--primary); }
+.vehicle-report-result-hint { display: block; color: var(--text-muted); margin-top: .3rem; }
 .vehicle-owner-actions { justify-content: flex-end; gap: .5rem; margin-top: .25rem; }
 .vehicle-owner-actions hcw-button { min-width: 5rem; font-size: .82rem; }
 #vehicle-edit-card .grid-2col { margin-bottom: .75rem; }
