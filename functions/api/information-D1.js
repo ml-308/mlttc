@@ -254,11 +254,15 @@ async function route(request, env) {
         if (!env.mlttcd) return jsonError('车辆数据库暂不可用', 503);
         const actor = await getActor(request, env);
         if (actor.response) return actor.response;
-        const after = new URL(request.url).searchParams.get('after') ?? '';
+        const params = new URL(request.url).searchParams;
+        const after = params.get('after') ?? '';
+        const requestedId = params.get('id') ?? '';
         if (after && !isVehicleId(after)) return jsonError('分页游标格式不正确', 400);
-        const { results } = await env.mlttcd.prepare(
-            'SELECT ID AS id, ' + VEHICLE_FIELDS.map((field) => field.toUpperCase() + ' AS ' + field).join(', ') + ', ' + PUBLIC_PLATE + ', PASS AS pass, WRITETIME AS writeTime, PASSTIME AS passTime FROM VEHICLE WHERE WRITER = ? AND ID > ? ORDER BY ID LIMIT ?'
-        ).bind(actor.id, after, PAGE_SIZE + 1).all();
+        if (requestedId && !isVehicleId(requestedId)) return jsonError('车辆 ID 格式不正确', 400);
+        const vehicleSelect = 'SELECT ID AS id, ' + VEHICLE_FIELDS.map((field) => field.toUpperCase() + ' AS ' + field).join(', ') + ', ' + PUBLIC_PLATE + ', PASS AS pass, WRITETIME AS writeTime, PASSTIME AS passTime FROM VEHICLE WHERE WRITER = ?';
+        const { results } = requestedId
+            ? await env.mlttcd.prepare(vehicleSelect + ' AND ID = ?').bind(actor.id, requestedId).all()
+            : await env.mlttcd.prepare(vehicleSelect + ' AND ID > ? ORDER BY ID LIMIT ?').bind(actor.id, after, PAGE_SIZE + 1).all();
         let reports = [];
         try {
             const result = await env.mlttcd.prepare(

@@ -33,11 +33,48 @@ function render(item) {
   const link = document.createElement('a');
   link.className = 'reminder-link';
   link.href = item.type === 'timetable'
-    ? `/timetable-detail.html?id=${encodeURIComponent(item.timetableId)}&from=mine`
-    : `/my-vehicles.html`;
-  link.textContent = item.type === 'timetable' ? '查看时刻表详情 →' : '查看我的车辆 →';
+    ? `/timetable-result.html?id=${encodeURIComponent(item.timetableId)}`
+    : `/my-vehicles.html?edit=${encodeURIComponent(item.vehicleId)}`;
+  link.textContent = item.type === 'timetable' ? '立即修改时刻表 →' : '立即修改车辆 →';
   card.append(link);
   return card;
+}
+
+function renderTimeline(item, type) {
+  const resolution = item.resolution || '';
+  const workflow = item.workflowStatus || '';
+  const isResolved = item.status === 'resolved';
+  let current = 1;
+  let rejected = false;
+  let completed = false;
+  if (type === 'timetable') {
+    if (isResolved && resolution === 'corrected') { current = 4; completed = true; }
+    else if (isResolved && resolution === 'not-actionable') { current = 2; rejected = true; }
+    else if (resolution === 'author-resubmitted') current = 4;
+    else if (resolution === 'returned') current = 3;
+  } else {
+    if (isResolved && workflow === 'completed') { current = 4; completed = true; }
+    else if (isResolved && workflow === 'dismissed') { current = 2; rejected = true; }
+    else if (workflow === 'author-resubmitted') current = 4;
+    else if (workflow === 'author-action') current = 3;
+  }
+  const steps = rejected
+    ? ['等待管理员审核', '反馈未采纳']
+    : ['等待管理员审核', '管理员核实问题', '等待作者修改', '等待管理员复核'];
+  if (completed) steps[3] = '问题已修正并上线';
+  const timeline = document.createElement('ol');
+  timeline.className = 'report-timeline';
+  steps.forEach((label, index) => {
+    const li = document.createElement('li');
+    const done = index < current - 1 || (index === current - 1 && (completed || rejected));
+    const active = index === current - 1 && !completed && !rejected;
+    li.className = `report-timeline-step${done ? ' is-done' : ''}${active ? ' is-current' : ''}${index === steps.length - 1 && rejected ? ' is-dismissed' : ''}`;
+    li.append(text('span', 'report-timeline-marker', done ? '✓' : String(index + 1)), text('span', 'report-timeline-label', label));
+    if (index === 0) li.append(text('time', 'report-timeline-time', item.writeTime || ''));
+    if ((completed || rejected) && index === steps.length - 1) li.append(text('time', 'report-timeline-time', item.resolvedTime || ''));
+    timeline.append(li);
+  });
+  return timeline;
 }
 
 function renderResult(item, type) {
@@ -46,15 +83,24 @@ function renderResult(item, type) {
   const title = type === 'timetable'
     ? [item.city, item.way].filter(Boolean).join(' · ') || `时刻表 ${item.timetableId}`
     : [item.city, item.company, item.model].filter(Boolean).join(' · ') || `车辆 ${item.vehicleId}`;
-  const decision = type === 'timetable'
-    ? (item.resolution === 'corrected' ? '问题已修正并上线' : '反馈未采纳')
-    : (item.workflowStatus === 'completed' ? '问题已修正并上线' : '反馈未采纳');
+  const completed = item.status === 'resolved' && (type === 'timetable'
+    ? item.resolution === 'corrected'
+    : item.workflowStatus === 'completed');
+  const dismissed = item.status === 'resolved' && (type === 'timetable'
+    ? item.resolution === 'not-actionable'
+    : item.workflowStatus === 'dismissed');
+  const stageLabel = completed ? '问题已修正并上线' : dismissed ? '反馈未采纳'
+    : type === 'timetable'
+      ? item.resolution === 'author-resubmitted' ? '等待管理员复核' : item.resolution === 'returned' ? '等待作者修改' : '等待管理员审核'
+      : item.workflowStatus === 'author-resubmitted' ? '等待管理员复核' : item.workflowStatus === 'author-action' ? '等待作者修改' : '等待管理员审核';
+  const decision = completed ? '问题已修正并上线' : dismissed ? '反馈未采纳' : stageLabel;
   card.append(text('h2', 'reminder-title', title));
-  card.append(text('p', 'reminder-kind', `${type === 'timetable' ? '时刻表' : '车辆'}反馈 · 管理员审核结果：${decision}`));
+  card.append(text('p', 'reminder-kind', `${type === 'timetable' ? '时刻表' : '车辆'}反馈 · ${item.status === 'resolved' ? `管理员审核结果：${decision}` : `当前进度：${stageLabel}`}`));
   card.append(text('p', 'reminder-content', item.content || '（无反馈内容）'));
   card.append(text('p', 'reminder-note', `管理员说明：${item.resolveNote || '未提供说明'}`));
+  card.append(renderTimeline(item, type));
   card.append(text('time', 'reminder-time', item.resolvedTime || ''));
-  card.append(text('p', 'reminder-result-hint', decision === '问题已修正并上线'
+  if (completed || dismissed) card.append(text('p', 'reminder-result-hint', completed
     ? '管理员已复核作者提交的修正并恢复上线。'
     : '该反馈未采纳，相关资料未因这条反馈而修改。'));
   const link = document.createElement('a');
@@ -85,7 +131,7 @@ async function loadResults(more = false) {
     if (more && !resultHasMore.vehicle) params.set('skipVehicle', '1');
     const response = await fetch('/api/my-report-results?' + params, { credentials: 'include', cache: 'no-store' });
     const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.message || data.error || '审核结果加载失败');
+    if (!response.ok) throw new Error(data.message || data.error || '反馈进度加载失败');
     const timetable = (data.timetableReports || []).map((item) => ({ item, type: 'timetable' }));
     const vehicle = (data.vehicleReports || []).map((item) => ({ item, type: 'vehicle' }));
     const combined = [...timetable, ...vehicle].sort((a, b) => String(b.item.resolvedTime || '').localeCompare(String(a.item.resolvedTime || '')));
@@ -95,10 +141,10 @@ async function loadResults(more = false) {
     const hasMore = Boolean(resultHasMore.timetable || resultHasMore.vehicle);
     resultsMore.hidden = !hasMore;
     resultsMore.classList.toggle('hidden', !hasMore);
-    resultsState.textContent = resultsList.childElementCount ? `已显示 ${resultsList.childElementCount} 条审核结果` : '暂无已处理的反馈结果';
+    resultsState.textContent = resultsList.childElementCount ? `已显示 ${resultsList.childElementCount} 条反馈进度` : '暂无反馈记录';
     if (data.warnings?.length) resultsState.textContent += `（${data.warnings.join('；')}）`;
   } catch (error) {
-    resultsState.textContent = error.message || '审核结果加载失败，请重试';
+    resultsState.textContent = error.message || '反馈进度加载失败，请重试';
   } finally {
     resultBusy = false;
     resultsMore.disabled = false;

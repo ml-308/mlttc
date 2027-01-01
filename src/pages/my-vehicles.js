@@ -76,6 +76,11 @@ function card(item, index) {
   state.dataset.status = isRejected(item) ? 'rejected' : Number(item.pass) === 1 ? 'approved' : 'pending';
   footer.append(id, state);
   const relatedReports = reportItems.filter((report) => String(report.vehicleId) === String(item.id));
+  const unresolvedAuthorReport = relatedReports.find((report) => ['author-action', 'author-resubmitted'].includes(report.workflowStatus));
+  if (unresolvedAuthorReport) {
+    state.textContent = '数据有误';
+    state.dataset.status = 'rejected';
+  }
   const feedback = document.createElement('div');
   feedback.className = 'vehicle-owner-feedback';
   if (relatedReports.length) {
@@ -123,6 +128,9 @@ function card(item, index) {
   editButton.addEventListener('click', () => openEditor(item));
   deleteButton.addEventListener('click', () => removeVehicle(item));
   article.append(heading, metadata, footer);
+  if (unresolvedAuthorReport) {
+    article.append(makeText('p', 'vehicle-data-error-summary', `数据有误：${unresolvedAuthorReport.content || '请核对管理员反馈详情。'}`));
+  }
   if (relatedReports.length) article.append(feedback);
   article.append(actions);
   return article;
@@ -296,7 +304,9 @@ async function load({ refresh = false, more = false } = {}) {
   moreButton.disabled = true;
   try {
     const params = new URLSearchParams({ scope: 'mine' });
-    if (more && cursor) params.set('after', cursor);
+    const requestedId = new URLSearchParams(window.location.search).get('edit');
+    if (!more && requestedId) params.set('id', requestedId);
+    else if (more && cursor) params.set('after', cursor);
     else if (more) return;
     const data = await vehicleRequest(params, 'GET', null, activeController.signal);
     if (activeController.signal.aborted) return;
@@ -308,6 +318,7 @@ async function load({ refresh = false, more = false } = {}) {
     items.sort((a, b) => level(b) - level(a));
     renderItems();
     renderReports();
+    if (!more) openRequestedEditor();
     if (!more) {
       try { sessionStorage.setItem(CACHE_KEY, JSON.stringify({ email: ownerEmail, items, cursor, reports: reportItems })); } catch {}
     }
@@ -340,6 +351,7 @@ function restoreCache() {
     items.sort((a, b) => level(b) - level(a));
     renderItems();
     renderReports();
+    openRequestedEditor();
     setHidden(loading, true);
     return true;
   } catch { return false; }
@@ -362,6 +374,16 @@ $('my-vehicles-refresh')?.addEventListener('click', () => {
   void start(true);
 });
 
+function openRequestedEditor() {
+  const requestedId = new URLSearchParams(window.location.search).get('edit');
+  if (!requestedId) return;
+  const item = items.find((vehicle) => String(vehicle.id) === requestedId);
+  if (item) {
+    openEditor(item);
+    window.history.replaceState({}, '', '/my-vehicles.html');
+  }
+}
+
 async function start(refresh = false) {
   try {
     const data = await loadVehicleData();
@@ -378,7 +400,8 @@ async function start(refresh = false) {
     const user = profile.user || profile;
     ownerEmail = String(user.email || '').trim();
     if (!ownerEmail) throw new Error('无法获取当前账户信息，请重新登录');
-    if (refresh || !restoreCache()) await load({ refresh });
+    const hasRequestedEdit = Boolean(new URLSearchParams(window.location.search).get('edit'));
+    if (refresh || hasRequestedEdit || !restoreCache()) await load({ refresh: true });
   } catch (err) {
     list.replaceChildren();
     reports.textContent = '登录后可查看本人提交的车辆反馈';

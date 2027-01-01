@@ -25,4 +25,14 @@
 .reminder-time { display: block; color: var(--text-muted); font-size: var(--text-caption); }
 .reminder-result-hint { padding: .55rem .7rem; border-left: 2px solid var(--primary); color: var(--text-muted); background: var(--bg-hover); font-size: var(--text-caption); }
 .reminders-section-title { margin: 1.5rem 0 .65rem; font-size: var(--text-heading); }
+.report-timeline { list-style: none; padding: .25rem 0 0; margin: .75rem 0; }
+.report-timeline-step { position: relative; display: grid; grid-template-columns: 1.7rem 1fr; gap: .15rem .55rem; min-height: 2.35rem; color: var(--text-muted); }
+.report-timeline-step:not(:last-child)::after { content: ''; position: absolute; left: .78rem; top: 1.55rem; bottom: -.1rem; width: 2px; background: var(--border-light); }
+.report-timeline-marker { z-index: 1; display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border: 2px solid var(--border-light); border-radius: 50%; background: var(--bg-card); font-size: .72rem; }
+.report-timeline-step.is-done, .report-timeline-step.is-current { color: var(--text-primary); }
+.report-timeline-step.is-done .report-timeline-marker { border-color: var(--success); color: var(--success); }
+.report-timeline-step.is-current .report-timeline-marker { border-color: var(--primary); color: var(--primary-ink); }
+.report-timeline-step.is-dismissed .report-timeline-marker { border-color: var(--danger); color: var(--danger); }
+.report-timeline-label { align-self: center; font-weight: 600; }
+.report-timeline-time { grid-column: 2; margin-top: -.2rem; color: var(--text-muted); font-size: var(--text-caption); }
 .reminder-link { display: inline-block; margin-top: .65rem; color: var(--link-color); font-weight: 600; }

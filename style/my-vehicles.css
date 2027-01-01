@@ -3,6 +3,7 @@
 .vehicle-owner-status[data-status="rejected"] { color: var(--danger); }
 .vehicle-owner-status[data-status="approved"] { color: var(--success); }
 .vehicle-owner-status[data-status="pending"] { color: var(--warning); }
+.vehicle-data-error-summary { margin: .35rem 0; padding: .55rem .7rem; border-left: 3px solid var(--danger); border-radius: var(--radius-sm); color: var(--danger); background: var(--bg-hover); font-weight: 700; white-space: pre-wrap; overflow-wrap: anywhere; }
 .vehicle-owner-feedback {
   padding: .75rem;
   border-left: 3px solid var(--warning);
