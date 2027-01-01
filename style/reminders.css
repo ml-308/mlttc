@@ -1,0 +1,26 @@
+@import url('./main.css');
+.home-reminder-dot {
+  display: inline-block;
+  width: .55rem;
+  height: .55rem;
+  margin-left: .25rem;
+  border-radius: 50%;
+  background: var(--danger);
+  vertical-align: top;
+  box-shadow: 0 0 0 2px var(--bg-header, var(--bg-card));
+}
+.home-reminder-dot[hidden] { display: none; }
+.reminders-list { display: grid; gap: .8rem; }
+.reminder-card {
+  padding: 1rem;
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  overflow-wrap: anywhere;
+}
+.reminder-card h2 { margin: 0; font-size: var(--text-title); }
+.reminder-card p { margin: .5rem 0; }
+.reminder-kind { color: var(--primary-ink); font-size: var(--text-caption); font-weight: 700; }
+.reminder-content { white-space: pre-wrap; }
+.reminder-time { display: block; color: var(--text-muted); font-size: var(--text-caption); }
+.reminder-link { display: inline-block; margin-top: .65rem; color: var(--link-color); font-weight: 600; }

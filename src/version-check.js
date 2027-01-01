@@ -29,6 +29,9 @@ import { showMessage } from '/lib/ui/message.mjs';
 
 /** localStorage 键：记录「已被用户选择稍后 / 已提示过的新版本号」 */
 const SEEN_KEY = 'mlttc-seen-version';
+/** 更新日志弹窗：session 级关闭与跨访问的版本级隐藏分别记录 */
+const RELEASE_SESSION_KEY = 'mlttc-release-seen-session';
+const RELEASE_SKIP_KEY = 'mlttc-release-skip-until-version';
 
 const DATA_URL = '/lib/data/changelog.json';
 
@@ -372,7 +375,34 @@ async function checkVersion() {
     }
     if (!latest) return;
 
-    // 只在部署版本更新时提示：相等静默；部署版本更旧（回滚、快照没跟上）也必须静默
+    // 最新发布日志每个标签页展示一次；用户可选择仅关闭本次或跳过直到版本变化。
+    let releaseSeen = '';
+    let releaseSkip = '';
+    try {
+      releaseSeen = sessionStorage.getItem(RELEASE_SESSION_KEY) || '';
+      releaseSkip = localStorage.getItem(RELEASE_SKIP_KEY) || '';
+    } catch { /* 存储不可用时照常展示 */ }
+    if (releaseSeen !== latest && releaseSkip !== latest) {
+      if (await popupReady(5000)) {
+        const choice = await showDialog({
+          eyebrow: '最新更新日志',
+          title: 'MLTTC v' + latest,
+          text: '以下是当前最新版本的更新内容。',
+          content: buildVersionDiff(APP_VERSION, latest, notes),
+          buttons: ['仅关闭本次', '到下次更新前不再显示'],
+          button_style: ['tp', 'primary'],
+          dismissible: false,
+        });
+        try {
+          sessionStorage.setItem(RELEASE_SESSION_KEY, latest);
+          if (choice === 0) localStorage.setItem(RELEASE_SKIP_KEY, latest);
+        } catch { /* 不影响浏览 */ }
+        // 每次只呈现一个弹窗；如果客户端版本较旧，下一次进入再显示更新确认。
+        return;
+      }
+    }
+
+    // 只在部署版本更新时继续显示「立即更新」确认。
     if (compareVersion(latest, APP_VERSION) <= 0) return;
 
     // 已提示过这个版本 → 不再重复

@@ -6,6 +6,17 @@
     gap: 14px;
 }
 
+.home-reminder-dot {
+    display: inline-block;
+    width: .55rem;
+    height: .55rem;
+    margin-left: .25rem;
+    border-radius: 50%;
+    background: var(--danger);
+    vertical-align: top;
+}
+.home-reminder-dot[hidden] { display: none; }
+
 /* 首页：让内容区在桌面端撑满视口高度，避免下半屏空悬 */
 @media (min-width: 1024px) {
     hcw-article:has(.feature-grid),
