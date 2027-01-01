@@ -2,6 +2,7 @@
 .vscode/
 node_modules/
 .workbuddy/
+.agent-teams/
 
 # ─── 测试运行产物（不要提交） ───────────────────────────
 # tools/nav-smoke-test/run.mjs 每次运行都会把 src/nav.js 复制成这个文件再 import，
