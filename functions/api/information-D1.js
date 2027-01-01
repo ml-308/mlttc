@@ -4,7 +4,6 @@ import { json, jsonError } from '../_lib/response.js';
 import { enforceRateLimit, LIMITS } from '../ratelimit.js';
 // Pages 的 esbuild 会打包 JSON，兼容不支持 import attributes 的版本。
 import options from '../../lib/data/vehicle-options.json';
-import companyData from '../../lib/data/companies.json';
 import {
     VEHICLE_FIELDS, MAX_IMPORT_ROWS, MAX_SEARCH_LENGTH, duplicateKeys,
     halfWidth, isVehicleId, isVin, validateVehicle,
@@ -12,7 +11,7 @@ import {
 
 const PAGE_SIZE = 20;
 const MAX_BODY = 256 * 1024;
-const PUBLIC_FIELDS = ['selfNo', 'company', 'branch', 'model', 'operationStatus', 'fuelType', 'vehicleType'];
+const PUBLIC_FIELDS = ['city', 'selfNo', 'company', 'branch', 'model', 'operationStatus', 'fuelType', 'vehicleType'];
 const PUBLIC_PLATE = "CASE WHEN PLATEREGION = 'hk' OR PLATESUFFIX IS NOT NULL THEN PLATE END AS plate";
 const summaryColumns = ['ID AS id', ...PUBLIC_FIELDS.map((field) => field.toUpperCase() + ' AS ' + field), PUBLIC_PLATE].join(', ');
 const detailColumns = ['ID AS id', ...VEHICLE_FIELDS.map((field) => field.toUpperCase() + ' AS ' + field), PUBLIC_PLATE].join(', ');
@@ -97,14 +96,9 @@ async function search(request, env) {
     const where = ['PASS = 1'];
     const args = [];
     if (city) {
-        // 城市到运营公司的映射来自主站公司字典，不将任意城市文本拼入 SQL。
-        const companies = (companyData.companies ?? [])
-            .filter((item) => item.city && (item.city.includes(city) || city.includes(item.city.replace(/市$/, ''))))
-            .flatMap((item) => [item.name, item.short]).filter(Boolean);
-        const unique = [...new Set(companies)];
-        if (!unique.length) return json({ items: [], next: null });
-        where.push('(' + unique.map(() => "COMPANY LIKE ? ESCAPE '!' ").join(' OR ') + ')');
-        args.push(...unique.map((name) => pattern(name)));
+        // 城市值来自车辆录入时选定的城市，不拼接用户输入到 SQL。
+        where.push("CITY LIKE ? ESCAPE '!' ");
+        args.push('%' + pattern(city) + '%');
     }
     if (vehicle) {
         if ([...vehicle].length < 2) return jsonError('车牌/自编号至少需要 2 个字符', 400);
@@ -198,7 +192,7 @@ async function updateOwnVehicle(request, env, actor, body) {
     const sets = [...columns.map((column) => `${column} = ?`), 'FINGERPRINT = ?', 'PASS = 0', 'PASSER = NULL', 'WRITETIME = ?', 'PASSTIME = NULL'];
     try {
         const statements = [
-            env.mlttcd.prepare('UPDATE VEHICLE SET PASS = -1, PASSER = ?, PASSTIME = ? WHERE ID = ? AND WRITER = ?').bind(actor.id, now, id, actor.id),
+            env.mlttcd.prepare('UPDATE VEHICLE SET PASS = -1, PASSER = ?, PASSTIME = ? WHERE ID = ? AND WRITER = ? AND PASS <> 1').bind(actor.id, now, id, actor.id),
             env.mlttcd.prepare(`UPDATE VEHICLE SET ${sets.join(', ')} WHERE ID = ? AND WRITER = ? AND PASS = -1`)
                 .bind(...VEHICLE_FIELDS.map((field) => record[field]), hash, now, id, actor.id),
         ];

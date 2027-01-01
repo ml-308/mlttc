@@ -27,6 +27,8 @@ import {
 } from '/lib/vehicle-import.mjs';
 // 匹配下拉（输入框 + 候选列表，样式复用城市选择器）
 import { attachMatchPicker } from '/lib/data/match-picker.mjs';
+import { attachCityPicker } from '/lib/data/city-picker.mjs';
+import { formatCityForStorage } from '/lib/ui/city-chooser.mjs';
 // 车辆页候选数据：字典 / 品牌系列 / 车牌前缀
 import { loadVehicleData, companyItems, fieldItems, platePrefixItems, withUnknown, UNKNOWN_CODE } from '/lib/data/vehicle-data.mjs';
 // 拼音表复用城市数据，用于「海口公交 / hkjt」这类拼音匹配
@@ -790,6 +792,9 @@ function pickerItems(id, data) {
  * 数据或拼音表加载失败时只打印警告：输入框退化为普通文本框，
  * 校验、收集、提交等其余功能不受影响。
  */
+let vehicleCityPicker = null;
+let vehicleCityData = null;
+
 async function initPickers() {
     let data;
     let cityData = null;
@@ -803,6 +808,18 @@ async function initPickers() {
     } catch (err) {
         console.warn('[information] 候选数据不可用，输入框保持普通文本模式', err);
         return;
+    }
+
+    vehicleCityData = cityData;
+    const cityInput = $('vehicle-city-input');
+    if (cityInput && cityData?.cities?.length) {
+        vehicleCityPicker = await attachCityPicker(cityInput, {
+            hint: false,
+            formatPicked: (item) => formatCityForStorage(item),
+            onPick: () => syncVehicleCityPrefix(true),
+            onInput: () => syncVehicleCityPrefix(false),
+        });
+        cityInput.addEventListener('change', () => syncVehicleCityPrefix(true));
     }
 
     // 拼音表复用城市数据；字不在表里时自动退化为字面匹配
@@ -843,6 +860,7 @@ async function initPickers() {
             ariaLabel: '可选车牌号前缀',
         }));
     }
+    syncVehicleCityPrefix(true);
 
     // 燃料类型一变，动力系统跟着换（禁用不该填的字段 + 过滤候选）
     const fuelInput = $('fuel-type');
@@ -852,6 +870,27 @@ async function initPickers() {
         });
     }
     applyPowertrainProfile();
+}
+
+function syncVehicleCityPrefix(autoFill) {
+    const city = $('vehicle-city-input')?.value.trim();
+    const prefix = $('plate-prefix');
+    if (!city || !prefix || !vehicleCityData?.cities) return;
+    const normalize = (value) => String(value || '').replace(/省|市|县|旗/g, '').trim();
+    const key = normalize(city);
+    const matches = [...new Set(vehicleCityData.cities
+        .filter((entry) => {
+            const names = [entry.city, entry.parent, entry.city + (entry.suffix || '市')]
+                .map(normalize).filter(Boolean);
+            return names.some((name) => name === key || key.includes(name) || name.includes(key));
+        })
+        .map((entry) => String(entry.plate || '').trim().toUpperCase())
+        .filter(Boolean))];
+    if (matches.length && autoFill && !matches.includes(prefix.value.trim().toUpperCase())) {
+        // 单城市多前缀先给一个可用默认值；输入框仍保持可编辑，可在候选中改选。
+        prefix.value = matches[0];
+        prefix.dispatchEvent(new Event('input', { bubbles: true }));
+    }
 }
 
 /* ─── 动力系统联动：按燃料类型匹配字段与候选 ───────────── */
@@ -1131,6 +1170,7 @@ function resetForm(notify = true) {
 
     // 匹配下拉内部的选中态一并清空（不派发事件，避免触发一次校验）
     pickers.forEach((picker) => picker.reset());
+    vehicleCityPicker?.clear();
 
     syncBranchInput();
 
@@ -1650,7 +1690,8 @@ function goBack() {
  * if (!isFormDirty()) return; // beforeunload：没内容就直接放行
  */
 function isFormDirty() {
-    if (!formRoot) return false;
+    // 车辆详情可从查询结果打开；隐藏的添加表单内容不应拦截详情导航。
+    if (!formRoot || panels.add.hidden || panels.add.classList.contains('hidden')) return false;
     // 隐藏字段不参与「脏」判断；select 的占位项 value 为空串，同样视为未填
     return Array.from(formRoot.querySelectorAll('input, select, textarea')).some((field) => {
         if (field.type === 'hidden') return false;

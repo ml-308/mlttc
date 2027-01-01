@@ -83,17 +83,27 @@
 .vehicle-detail-remark dd { white-space: pre-wrap; }
 
 .vehicle-detail-back {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
+    --hcw-button-height: 2.5rem;
+    --hcw-button-padding: .45rem .9rem;
+    --button-bg: transparent;
+    --button-color: var(--primary-ink);
+    --button-bg-hl: var(--bg-hover);
+    --button-color-hl: var(--primary-ink);
+    flex: 0 0 auto;
     min-height: 44px;
-    padding-inline: .875rem;
     border-radius: var(--radius-sm);
-    color: var(--primary-ink);
     font-weight: 600;
 }
 
-.vehicle-detail-back:hover { background: var(--bg-hover); }
+.detail-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .75rem;
+    margin-top: 1rem;
+}
+
+#vehicle-report-status { flex-basis: 100%; margin: 0; color: var(--text-secondary); }
 #nextSearchBtn { margin-top: .75rem; }
 #search-result .sk-line:first-child { width: 65%; }
 #search-result .sk-line:last-child { width: 45%; }

@@ -1,4 +1,6 @@
 import { vehicleRequest } from '/lib/vehicle-api.mjs';
+import { showPrompt } from '/lib/ui/popup.mjs';
+import { showMessage } from '/lib/ui/message.mjs';
 import { DATE_FIELDS, FIELD_LABELS, halfWidth, isVehicleId } from '/lib/vehicle-record.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -8,6 +10,7 @@ const state = $('vehicle-detail-state');
 const status = $('vehicle-detail-status');
 const content = $('vehicle-detail-content');
 const retry = $('vehicle-detail-retry');
+let reportButtonBound = false;
 
 if (params.get('from') === 'search' && document.referrer) {
     const ref = new URL(document.referrer);
@@ -77,10 +80,18 @@ async function loadDetail() {
         $('vehicle-detail-title').textContent = record.model || '车型未提供';
         $('vehicle-detail-id').textContent = '车辆 ID ' + id;
         renderFields(record);
-        $('vehicle-report-button').addEventListener('click', async () => {
+        if (!reportButtonBound) $('vehicle-report-button').addEventListener('click', async () => {
             const button = $('vehicle-report-button');
             const reportStatus = $('vehicle-report-status');
-            const content = window.prompt('请描述车辆信息的问题（最多 500 字）：');
+            const content = await showPrompt({
+                title: '报告车辆信息问题',
+                text: '请描述需要修正的车辆资料，提交后管理员会核查。',
+                label: '问题描述',
+                buttons: ['提交反馈', '取消'],
+                button_style: ['primary', ''],
+                input_is_area: true,
+                input_attrs: { placeholder: '最多 500 字', maxlength: 500, rows: 5 },
+            });
             if (!content?.trim()) return;
             button.setAttribute('disabled', '');
             try {
@@ -90,14 +101,21 @@ async function loadDetail() {
                     body: JSON.stringify({ id, content: content.trim() }),
                 });
                 const data = await response.json().catch(() => ({}));
-                reportStatus.textContent = response.ok ? '反馈已提交，感谢您的帮助。' : (data.message || data.error || '反馈提交失败');
+                if (response.ok) {
+                    reportStatus.textContent = '反馈已提交，感谢您的帮助。';
+                    showMessage('反馈已提交，感谢您的帮助。', false);
+                } else {
+                    reportStatus.textContent = data.message || data.error || '反馈提交失败';
+                    showMessage(reportStatus.textContent, true);
+                }
             } catch {
                 reportStatus.textContent = '网络错误，反馈未提交。';
             } finally {
                 reportStatus.hidden = false;
                 button.removeAttribute('disabled');
             }
-        }, { once: true });
+        });
+        reportButtonBound = true;
         state.hidden = true;
         content.hidden = false;
     } catch {
