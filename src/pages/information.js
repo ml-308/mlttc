@@ -842,8 +842,11 @@ async function initPickers() {
             items,
             strict: STRICT_PICKER_IDS.includes(id),
             pinyin,
-            // 车门类型可能同时有多种（如「双内摆门、外摆门」），支持多选
-            multi: id === 'door',
+            // 储能设备最多 5 项；车门保留原有多选。
+            multi: id === 'door' || id === 'battery',
+            separator: id === 'battery' ? '+' : '、',
+            maxSelections: id === 'battery' ? 5 : Infinity,
+            onInvalid: id === 'battery' ? (message) => showMessage(message, true) : undefined,
         });
 
         pickers.set(id, picker);

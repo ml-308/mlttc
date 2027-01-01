@@ -2,7 +2,8 @@ import { vehicleRequest } from '/lib/vehicle-api.mjs';
 import { showConfirm } from '/lib/ui/popup.mjs';
 import { showMessage } from '/lib/ui/message.mjs';
 import { FIELD_LABELS, VEHICLE_FIELDS, REQUIRED_FIELDS, validateVehicle } from '/lib/vehicle-record.mjs';
-import { loadVehicleData } from '/lib/data/vehicle-data.mjs';
+import { fieldItems, loadVehicleData } from '/lib/data/vehicle-data.mjs';
+import { attachMatchPicker } from '/lib/data/match-picker.mjs';
 
 const $ = (id) => document.getElementById(id);
 const loading = $('my-vehicles-loading');
@@ -17,6 +18,8 @@ const editStatus = $('vehicle-edit-status');
 const editSubmit = $('vehicle-edit-submit');
 let editingId = null;
 let powertrainConfig = null;
+let vehicleData = null;
+let storageDevicePicker = null;
 const CACHE_KEY = 'my_vehicles_cache_v2';
 let cursor = null;
 let controller = null;
@@ -159,8 +162,8 @@ function fieldControl(field, value) {
   }
   input.id = id;
   input.name = field;
-  input.value = value ?? '';
-  input.maxLength = field === 'remark' ? 500 : field === 'vin' ? 17 : 100;
+  input.value = field === 'battery' && value ? `${value}+` : value ?? '';
+  input.maxLength = field === 'remark' ? 500 : field === 'vin' ? 17 : field === 'battery' ? 254 : 100;
   input.setAttribute('hcw-input', '');
   input.autocomplete = 'off';
   wrapper.append(label, input);
@@ -177,17 +180,37 @@ function syncEditPowertrain() {
     if (!input) continue;
     const enabled = allowed.includes(field);
     input.disabled = !enabled;
-    if (!enabled) input.value = '';
+    if (field === 'battery' && storageDevicePicker) storageDevicePicker.setItems(fieldItems(vehicleData, 'battery'));
+    if (!enabled) {
+      if (field === 'battery' && storageDevicePicker) storageDevicePicker.reset();
+      else input.value = '';
+    }
   }
 }
 
 function collectEditRecord() {
-  return Object.fromEntries(VEHICLE_FIELDS.map((field) => [field, editForm.elements.namedItem(field)?.value ?? null]));
+  return Object.fromEntries(VEHICLE_FIELDS.map((field) => {
+    let value = editForm.elements.namedItem(field)?.value ?? null;
+    if (field === 'battery' && value != null) value = String(value).replace(/\++$/, '');
+    return [field, value];
+  }));
 }
 
 function openEditor(item) {
   editingId = item.id;
+  storageDevicePicker?.destroy();
+  storageDevicePicker = null;
   editForm.replaceChildren(...VEHICLE_FIELDS.map((field) => fieldControl(field, item[field])));
+  const storageInput = editForm.elements.namedItem('battery');
+  if (storageInput) {
+    storageDevicePicker = attachMatchPicker(storageInput, {
+      items: fieldItems(vehicleData, 'battery'),
+      multi: true,
+      separator: '+',
+      maxSelections: 5,
+      onInvalid: (message) => { editStatus.textContent = message; },
+    });
+  }
   const fuel = editForm.elements.namedItem('fuelType');
   fuel?.addEventListener('input', () => syncEditPowertrain());
   syncEditPowertrain();
@@ -387,6 +410,7 @@ function openRequestedEditor() {
 async function start(refresh = false) {
   try {
     const data = await loadVehicleData();
+    vehicleData = data;
     powertrainConfig = data.powertrain || null;
   } catch {
     powertrainConfig = null;

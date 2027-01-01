@@ -99,10 +99,10 @@
 							格式要求：日期 <code>YYYY-MM-DD</code>（<code>/</code> 与 <code>-</code> 皆可，月日自动补 0，年份写两位按 <code>20xx</code> 识别）；VIN <code>17 位</code>字母数字（不含 I/O/Q）；车牌前缀 <code>琼A</code>、后缀 <code>5–6 位</code>字母数字（中国香港车牌不限）。
 						</p>
 						<p class="code-note">
-							联动说明：动力系统随<code>燃料类型</code>匹配——纯电动 / 燃料电池填「电机、电池」，柴油 / 汽油 / 天然气填「发动机」，混合动力 / 增程式三项都填；不适用的字段会自动禁用并清空，<code>变速器</code>候选也只保留匹配的类别。
+							联动说明：动力系统随<code>燃料类型</code>匹配——纯电动 / 燃料电池填「电机、储能设备」，柴油 / 汽油 / 天然气填「发动机」，混合动力 / 增程式三项都填；不适用的字段会自动禁用并清空，<code>变速器</code>候选也只保留匹配的类别。
 						</p>
 						<p class="code-note">
-							「全部」按钮：每个可检索字段右侧都有一个，点一下列出该字段的<strong>全部候选</strong>（不受输入关键词和显示条数限制），再点一次收起；按钮悬浮提示里的数字是候选总数。点候选项即可直接填入，字段被燃料类型禁用时该按钮同时不可用。<code>车门</code>支持多选，多次选择会用「、」依次追加。
+							「全部」按钮：每个可检索字段右侧都有一个，点一下列出该字段的<strong>全部候选</strong>（不受输入关键词和显示条数限制），再点一次收起；按钮悬浮提示里的数字是候选总数。点候选项即可直接填入，字段被燃料类型禁用时该按钮同时不可用。<code>车门</code>支持多选并用「、」追加；<code>储能设备</code>最多选择 5 项并用「+」连接。
 						</p>
 						<p class="code-note">
 							分区导航：下滑时固定在页头下方，点板块名直接跳转，当前所在板块下方有绿条；右侧的 <code>已填/可填</code> 是该板块的完成度——禁用字段（燃料类型不适用）不计入总数。
@@ -218,8 +218,8 @@
 									autocomplete="off">
 							</div>
 							<div class="form-group">
-								<label for="battery">电池</label>
-								<input hcw-input type="text" id="battery" name="battery" placeholder="搜索电池"
+								<label for="battery">储能设备</label>
+								<input hcw-input type="text" id="battery" name="battery" placeholder="搜索储能设备（最多 5 项，+ 分隔）"
 									autocomplete="off">
 							</div>
 							<div class="form-group">

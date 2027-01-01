@@ -60,7 +60,18 @@ function renderFields(record) {
             value.className = 'detail-value';
             const stored = record[field];
             const display = field === 'plateRegion' ? (PLATE_REGION_LABELS[stored] ?? stored) : stored;
-            value.textContent = display || '—';
+            if (field === 'battery' && display) {
+                value.classList.add('vehicle-storage-devices');
+                String(display).split('+').map((item) => item.trim()).filter(Boolean).forEach((item, itemIndex) => {
+                    if (itemIndex) value.append(document.createTextNode(' + '));
+                    const chip = document.createElement('span');
+                    chip.className = 'vehicle-storage-device';
+                    chip.textContent = item;
+                    value.append(chip);
+                });
+            } else {
+                value.textContent = display || '—';
+            }
             pair.append(term, value);
             list.append(pair);
         }
