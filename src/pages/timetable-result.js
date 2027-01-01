@@ -858,7 +858,21 @@ backBtn.addEventListener('click', () => {
 
 editRetryBtn.addEventListener('click', loadData);
 
-submitBtn.addEventListener('click', submitEdit);
+editForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  submitEdit();
+});
+submitBtn.addEventListener('click', (event) => {
+  event.preventDefault();
+  submitEdit();
+});
+editForm.addEventListener('keydown', (event) => {
+  if (event.key !== 'Enter' || event.isComposing) return;
+  const target = event.composedPath().find((node) => node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement);
+  if (!(target instanceof HTMLInputElement) || target.type === 'button') return;
+  event.preventDefault();
+  submitEdit();
+});
 
 // 「清空表单」= 用户主动要一张白纸，连草稿一起清掉，免得刷新后又把旧内容恢复回来
 resetBtn.addEventListener('click', () => {

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>我的车辆信息 - MLTTC</title>
+  <link rel="stylesheet" href="/style/main.css"><link rel="stylesheet" href="/style/information.css">
+  <script src="/lib/ui/init.mjs" type="module"></script>
+  <script src="/src/auth-header.js" type="module"></script>
+</head>
+<body>
+  <hcw-body-header>
+    <hcw-button flat fill style="min-width: 5rem;" id="backBtn">返回</hcw-button>
+    <div class="logo-area"><div class="logo-text">MLTTC - 我的车辆信息</div></div>
+    <div id="headerAuthArea">
+      <hcw-button id="themeToggleBtn" flat icon large aria-label="切换主题">🌙</hcw-button>
+      <hcw-button id="globalLoginBtn" primary flat style="min-width: 5rem">登录</hcw-button>
+    </div>
+  </hcw-body-header>
+  <main class="container" style="max-width:72rem;margin:2rem auto;padding:1rem">
+    <header class="page-header"><h1>我的车辆信息</h1><p>查看本人提交车辆的审核进度；被驳回后可修正并重新提交。</p></header>
+    <p id="my-vehicles-status" role="status">正在加载…</p>
+    <div id="my-vehicles-list" class="result-list result-list--grid"></div>
+    <h2>我的车辆反馈</h2>
+    <div id="my-vehicle-reports"></div>
+    <a href="/information.html">返回车辆信息</a>
+  </main>
+  <script type="module" src="/src/pages/my-vehicles.js"></script>
+</body>
+</html>

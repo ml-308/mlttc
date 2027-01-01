@@ -103,30 +103,25 @@ let name=null;
 
 //提示框 - 使用CSS类替代内联样式
 function msgout(input,test,msg,judge){
-    console.log("mag:"+msg);
     if(judge==1){
-        console.log("msgout--1");
         input.style.borderColor='#1eff01';
         test.style.color='#1eff01';
         test.innerHTML=msg;
         test.style.display="block";
     }
     if(judge==0){
-        console.log("msg--0");
         input.style.borderColor='#ff0000';
         test.style.color='#ff0000';
         test.innerHTML=msg;
         test.style.display="block";
     }
     if(judge==2){
-        console.log("msg--2");
         input.style.borderColor='#8881';
         test.style.color='var(--text-secondary)';
         test.innerHTML=msg;
         test.style.display="none";
     }
     if(judge==3){
-        console.log("msg--3");
         input.style.borderColor='#f3f30e';
         test.style.color='#f3f30e';
         test.innerHTML=msg;
@@ -135,7 +130,6 @@ function msgout(input,test,msg,judge){
 
 //clean - 使用CSS类
 function cleaninput(input,inputtest,btn){
-    console.log("clean input"+input);
     inputtest.style.display="none";
     input.style.borderColor="#8881";
     input.value="";
@@ -430,7 +424,6 @@ function restoreSnapshot(snapId){
         if(typeof value==='string') DRAFT_INPUTS[key].value=value;
     });
     revalidateAll();
-    // addForm() 里的 show() 会清空输入框，把这份内容登记成「待补回」，切走再切回来不会丢
     restoredSnapshot=snap.fields;
     closeSnapshotPanel();
     setDraftStatus(`已还原 · ${formatClock(Date.now())}`);
@@ -445,7 +438,18 @@ search.addEventListener("click", searchForm);
 importBtn.addEventListener("click", importForm);
 time1c.addEventListener("click", time1cl);
 time2c.addEventListener("click", time2cl);
-addconfirm.addEventListener("click", confirmAdd);
+addDiv.addEventListener("submit", confirmAdd);
+addDiv.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' || event.isComposing) return;
+    const target = event.composedPath().find((node) => node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement);
+    if (!(target instanceof HTMLInputElement) || target.type === 'button') return;
+    event.preventDefault();
+    confirmAdd(event);
+});
+addconfirm.addEventListener("click", (event) => {
+    event.preventDefault();
+    if (!addGuard.busy) confirmAdd(event);
+});
 clean.addEventListener("click", cleanall);
 // 「清空表单」按钮要连草稿一起清。只挂在按钮点击上，不能写进 cleanall()：
 // cleanall() 在上传成功后的流程里也会被程序调用，在那里删草稿等于「失败也删」
@@ -525,7 +529,6 @@ addconfirm.disabled=false;
 clean.disabled=false;
 time1c.disabled=false;
 time2c.disabled=false;
-console.log("SUCCSSS")
 
 //special
 sc.addEventListener("click", scf);
@@ -567,44 +570,31 @@ async function scf(){
 
 function back(){
     window.location.href="/index.html";
-    console.log('back事件触发');
 }
 
 function addForm(){
     addDiv.classList.remove("hidden");
     searchDiv.classList.add("hidden");
     importDiv.classList.add("hidden");
-    for(let i=0;i<inputs.length;i++){
-        show(inputs[i]);
-    }
     // show() 会把输入框清空。若刚才恢复过草稿，这里把恢复的内容补回去（只补这一次）
     if(restoredSnapshot){
         const snapshot=restoredSnapshot;
         restoredSnapshot=null;
         applyDraftFields(snapshot);
     }
-    console.log('add事件触发');
-    backa.addEventListener("click", back);
-    add.addEventListener("click", addForm);
-    search.addEventListener("click", searchForm);
-    time1c.addEventListener("click", time1cl);
-    time2c.addEventListener("click", time2cl);
-    addconfirm.addEventListener("click", confirmAdd);
-    clean.addEventListener("click", cleanall);
+
 }
 
 function searchForm(){
     addDiv.classList.add("hidden");
     searchDiv.classList.remove("hidden");
     importDiv.classList.add("hidden");
-    console.log('search事件触发');
 }
 
 function importForm(){
     addDiv.classList.add("hidden");
     searchDiv.classList.add("hidden");
     importDiv.classList.remove("hidden");
-    console.log('import事件触发');
 }
 
 
@@ -838,13 +828,15 @@ const addGuard = createGuard('正在提交，请稍候…');
  * 所以防重复提交裹在里面，而不是改绑定处）
  */
 function confirmAdd(event) {
-    return addGuard.run(doConfirmAdd, event?.currentTarget);
+    event?.preventDefault?.();
+    return addGuard.run(doConfirmAdd, addconfirm);
 }
 
 async function doConfirmAdd() {
     const user = await requireLoginForWrite();
     const name = user?.email || user?.EMAIL || '';
     if (!name) return;
+    if (addDiv.classList.contains('hidden')) return;
     cityinput();
     wayinput();
     startinput();
@@ -853,60 +845,35 @@ async function doConfirmAdd() {
     time2input();
     bcinput();
     e_timeinput();
-    console.log("confirm add");
     const values=Object.values(judge);
     for(let i=0;i<values.length;i++){
-        console.log(i+"--"+values[i]);
-    }
-    for(let i=0;i<values.length;i++){
         if(values[i]==0){
-            console.log("judgeall--0"+values[i]);
             addconfirm.innerHTML="输入有误请修改";
             addconfirm.setAttribute('variant', 'danger');
+            const invalid = [city_input, way_input, start_input, end_input, time1_input, time2_input, e_time_input]
+                .find((input) => input.classList.contains('is-invalid'));
+            invalid?.focus();
+            showMessage('请先修正标红的字段', true);
             return;
         }
     }
-    console.log("judgeall--1");
     addconfirm.removeAttribute('variant');
     addconfirm.innerHTML="添加上传";
-    addconfirm.removeEventListener("click",confirmAdd);
-    time1c.removeEventListener("click", time1cl);
-    time2c.removeEventListener("click", time2cl);
-    clean.removeEventListener("click", cleanall);
-    let msg=write(1,name);
-    console.log(msg);
-    console.log("msgout--1");
-    /*
-    const result=await showConfirm({
-        text:"确认添加",
-        buttons:["确认","取消"],
-        button_style:['variant=success',""]
+    const msg=write(1,name);
+
+    const confirmed = await showConfirm({
+        text: `请核对提交内容：\n${msg}`,
+        buttons: ['确认提交', '继续修改'],
+        button_style: ['variant=success', '']
     });
-*/
-    const inputvalue=await showPrompt({
-        text:"确认上传",
-        buttons:["确认","取消"],
-        button_style:['variant=success',""],
-        input_is_area:true,
-        input_attrs:{readonly:true,value:msg}
-    });
-    console.log(inputvalue);
-    console.log(msg);
-    if(inputvalue!=msg){
-        addconfirm.addEventListener("click",confirmAdd);
-        time1c.addEventListener("click", time1cl);
-        time2c.addEventListener("click", time2cl);
-        clean.addEventListener("click", cleanall);
-        console.log("cancel or change");
-        showMessage("取消或修改", true);
+    if (confirmed !== 1) {
+        showMessage('已取消提交，表单内容已保留', false);
         return;
     }
-    console.log("pass");
-    showMessage("添加成功", false);
-    showAddResult(true, '时刻表已成功添加至数据库');
-    // 清除「我的时刻表」页缓存，使其下次加载最新时刻表
+    const submitted = await write(2,name);
+    if (!submitted) return;
+    showAddResult(true, '时刻表已提交，审核通过后会公开显示');
     sessionStorage.removeItem('my_timetable_cache');
-    write(2,name);
     cleanall();
     addDiv.classList.add("hidden");
 }
@@ -957,7 +924,7 @@ function write(choose,name){
     }
     if(choose==2){
         console.log("data:",city);
-        writeD1(city,way,start,end,time1,time2,bc,e_time,writetime,name);
+        return writeD1(city,way,start,end,time1,time2,bc,e_time,writetime,name);
     }
 }
 
@@ -999,11 +966,11 @@ async function writeD1(city, way, start, end, time1, time2, bc, etime, writetime
             // 失败路径：草稿一个字都不动（并把原始输入写回，防止被上面那次空落盘盖掉），
             // 删除动作一律在这个 return 之后才可能发生
             saveDraft(draftPage, undefined, rawSnapshot);
-            return;
+            return false;
         }
 
         console.log('添加成功，ID:', result.id);
-        showMessage('添加成功', false);
+        showMessage('已提交审核', false);
         // 上传成功：草稿已经完成使命。先解绑再删 —— 顺序不能反，
         // 否则随后触发的 pagehide / 切后台会把刚删掉的草稿又写回去。
         if (autoSave) {
@@ -1013,12 +980,14 @@ async function writeD1(city, way, start, end, time1, time2, bc, etime, writetime
         clearDraft(draftPage);
         setDraftStatus('');
         restoredSnapshot = null;
+        return true;
         // 可以在这里刷新列表等
     } catch (err) {
         console.error(err);
         showMessage('网络错误', true);
         // 网络异常同样不是成功：草稿保留，并把原始输入写回
         saveDraft(draftPage, undefined, rawSnapshot);
+        return false;
     }
 }
 

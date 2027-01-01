@@ -35,7 +35,8 @@ const NAV_SECTIONS = [
   {
     title: '车辆',
     items: [
-      { label: '车辆信息', href: '/information.html' }
+      { label: '车辆信息', href: '/information.html' },
+      { label: '我的车辆', href: '/my-vehicles.html' }
     ]
   },
   {

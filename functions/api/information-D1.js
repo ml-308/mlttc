@@ -4,6 +4,7 @@ import { json, jsonError } from '../_lib/response.js';
 import { enforceRateLimit, LIMITS } from '../ratelimit.js';
 // Pages 的 esbuild 会打包 JSON，兼容不支持 import attributes 的版本。
 import options from '../../lib/data/vehicle-options.json';
+import companyData from '../../lib/data/companies.json';
 import {
     VEHICLE_FIELDS, MAX_IMPORT_ROWS, MAX_SEARCH_LENGTH, duplicateKeys,
     halfWidth, isVehicleId, isVin, validateVehicle,
@@ -84,36 +85,36 @@ async function search(request, env) {
 
     const after = params.get('after') ?? '';
     if (after && !isVehicleId(after)) return jsonError('分页游标格式不正确', 400);
-    const company = params.get('company')?.trim() ?? '';
-    const keyword = halfWidth(params.get('keyword') ?? '').trim();
-    if ([company, keyword].some((term) => term.length > MAX_SEARCH_LENGTH || /[\x00-\x1f\x7f]/.test(term))) {
+    const city = halfWidth(params.get('city') ?? '').trim();
+    const vehicle = halfWidth(params.get('vehicle') ?? '').trim();
+    const vin = halfWidth(params.get('vin') ?? '').trim().toUpperCase();
+    if ([city, vehicle, vin].some((term) => term.length > MAX_SEARCH_LENGTH || /[\x00-\x1f\x7f]/.test(term))) {
         return jsonError('查询条件包含非法字符或超过长度限制', 400);
     }
-    if (!company && !keyword) return jsonError('请选择公司或输入关键词', 400);
-    if (keyword && [...keyword].length < 2) return jsonError('关键词至少需要 2 个字符', 400);
+    if (!city && !vehicle && !vin) return jsonError('请输入城市、车牌/自编号或 VIN', 400);
+    if (vin && !isVin(vin)) return jsonError('VIN 应为完整 17 位字母或数字（不含 I/O/Q）', 400);
 
     const where = ['PASS = 1'];
     const args = [];
-    if (company) {
-        where.push("COMPANY LIKE ? ESCAPE '!'");
-        args.push(pattern(company));
+    if (city) {
+        // 城市到运营公司的映射来自主站公司字典，不将任意城市文本拼入 SQL。
+        const companies = (companyData.companies ?? [])
+            .filter((item) => item.city && (item.city.includes(city) || city.includes(item.city.replace(/市$/, ''))))
+            .flatMap((item) => [item.name, item.short]).filter(Boolean);
+        const unique = [...new Set(companies)];
+        if (!unique.length) return json({ items: [], next: null });
+        where.push('(' + unique.map(() => "COMPANY LIKE ? ESCAPE '!' ").join(' OR ') + ')');
+        args.push(...unique.map((name) => pattern(name)));
     }
-    if (keyword) {
-        const match = pattern(keyword);
-        const contains = '%' + match;
-        const matches = [
-            "SELFNO LIKE ? ESCAPE '!'",
-            "((PLATEREGION = 'hk' OR PLATESUFFIX IS NOT NULL) AND PLATE LIKE ? ESCAPE '!')",
-            "MODEL LIKE ? ESCAPE '!'",
-            "BRANCH LIKE ? ESCAPE '!'",
-        ];
-        args.push(match, match, contains, contains);
-        // VIN 精确匹配，避免把不完整的 VIN 当作 VIN 搜索。
-        if (isVin(keyword)) {
-            matches.push('VIN = ?');
-            args.push(keyword.toUpperCase());
-        }
-        where.push('(' + matches.join(' OR ') + ')');
+    if (vehicle) {
+        if ([...vehicle].length < 2) return jsonError('车牌/自编号至少需要 2 个字符', 400);
+        const match = pattern(vehicle);
+        where.push("(SELFNO LIKE ? ESCAPE '!' OR ((PLATEREGION = 'hk' OR PLATESUFFIX IS NOT NULL) AND PLATE LIKE ? ESCAPE '!'))");
+        args.push(match, match);
+    }
+    if (vin) {
+        where.push('VIN = ?');
+        args.push(vin);
     }
     if (after) {
         where.push('ID > ?');
@@ -192,6 +193,28 @@ async function route(request, env) {
     }
     if (request.method === 'GET' && new URL(request.url).searchParams.get('scope') === 'pending') {
         return jsonError('待审核列表已迁移至管理站', 410);
+    }
+    if (request.method === 'GET' && new URL(request.url).searchParams.get('scope') === 'mine') {
+        if (!env.mlttcd) return jsonError('车辆数据库暂不可用', 503);
+        const actor = await getActor(request, env);
+        if (actor.response) return actor.response;
+        const after = new URL(request.url).searchParams.get('after') ?? '';
+        if (after && !isVehicleId(after)) return jsonError('分页游标格式不正确', 400);
+        const { results } = await env.mlttcd.prepare(
+            'SELECT ID AS id, COMPANY AS company, BRANCH AS branch, SELFNO AS selfNo, MODEL AS model, PLATE AS plate, VIN AS vin, PASS AS pass, WRITETIME AS writeTime, PASSTIME AS passTime FROM VEHICLE WHERE WRITER = ? AND ID > ? ORDER BY ID LIMIT ?'
+        ).bind(actor.id, after, PAGE_SIZE + 1).all();
+        let reports = [];
+        try {
+            const result = await env.mlttcd.prepare(
+                'SELECT ID AS id, VEHICLE_ID AS vehicleId, CONTENT AS content, STATUS AS status, WRITETIME AS writeTime FROM VEHICLE_REPORT WHERE USER_ID = ? ORDER BY WRITETIME DESC LIMIT 100'
+            ).bind(actor.id).all();
+            reports = result.results ?? [];
+        } catch {
+            // Feedback migration is optional until deployment executes 0002_vehicle_report.sql.
+        }
+        const page = pageResponse(results);
+        const payload = await page.json();
+        return json({ ...payload, reports });
     }
     if (request.method === 'POST') {
         if (request.headers.get('Origin') !== new URL(request.url).origin) return jsonError('仅允许同源提交', 403);

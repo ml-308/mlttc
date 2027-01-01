@@ -337,7 +337,7 @@ function validateControl(el) {
         } else if (unknown) {
             hint.textContent = `代号 ${UNKNOWN_CODE} · 信息未知（暂留空）`;
         } else if (!filled) {
-            hint.textContent = '';
+            hint.textContent = PICKER_IDS.includes(el.id) ? '可选择候选项，也可输入特别数据（最多 50 字）' : '';
         } else if (!formatOk) {
             hint.textContent = rule.message;
         } else {
@@ -388,7 +388,7 @@ function resetValidation(root) {
 
 
 /* ─── 查询车辆信息 ──────────────────────────────────────── */
-const searchFields = { company: $('search-company'), keyword: $('search-keyword'), id: $('search-id') };
+const searchFields = { city: $('search-city'), vehicle: $('search-vehicle'), vin: $('search-vin'), id: $('search-id') };
 const searchResult = $('search-result');
 const searchSkeleton = $('vehicle-result-skeleton');
 const resultCount = $('result-count');
@@ -398,7 +398,7 @@ let searchController;
 let searchQuery;
 let searchNext;
 let searchItems = [];
-let searchCompanyPicker;
+
 
 function vehicleCard(record) {
     const card = document.createElement('a');
@@ -487,7 +487,7 @@ function clearSearchResult() {
 }
 
 function searchParameters() {
-    const { company, keyword, id: rawId } = readSearchFields();
+    const { id: rawId } = readSearchFields();
     const id = halfWidth(rawId).trim();
     if (id) {
         if (isVehicleId(id)) return new URLSearchParams({ id });
@@ -495,26 +495,34 @@ function searchParameters() {
         searchFields.id.focus();
         return null;
     }
-    if (!company && !keyword) {
-        showMessage('请选择公司或输入关键词', true);
-        searchFields.company.focus();
+    const city = halfWidth(searchFields.city.value).trim();
+    const vehicle = halfWidth(searchFields.vehicle.value).trim();
+    const vin = halfWidth(searchFields.vin.value).trim().toUpperCase();
+    if (!city && !vehicle && !vin) {
+        showMessage('请输入城市、车牌/自编号或 VIN', true);
+        searchFields.city.focus();
         return null;
     }
-    if (keyword && [...halfWidth(keyword).trim()].length < 2) {
-        showMessage('关键词至少需要 2 个字符', true);
-        searchFields.keyword.focus();
+    if (vehicle && [...vehicle].length < 2) {
+        showMessage('车牌/自编号至少需要 2 个字符', true);
+        searchFields.vehicle.focus();
         return null;
     }
-    if ([company, keyword].some((term) => term.length > MAX_SEARCH_LENGTH)) {
+    if (vin && !isVin(vin)) {
+        showMessage('VIN 应为完整 17 位字母或数字（不含 I/O/Q）', true);
+        searchFields.vin.focus();
+        return null;
+    }
+    if ([city, vehicle, vin].some((term) => term.length > MAX_SEARCH_LENGTH)) {
         showMessage('查询条件超过长度限制', true);
         return null;
     }
-    return new URLSearchParams(Object.entries({ company, keyword }).filter(([, value]) => value));
+    return new URLSearchParams(Object.entries({ city, vehicle, vin }).filter(([, value]) => value));
 }
 
 function handleSearch(more = false) {
     if (searchGuard.busy) return;
-    searchCompanyPicker?.close();
+
     let params;
     if (more) {
         if (!searchQuery || !searchNext) return;
@@ -569,13 +577,12 @@ function handleSearch(more = false) {
 $('submitSearchBtn').addEventListener('click', () => handleSearch());
 nextSearch.addEventListener('click', () => handleSearch(true));
 $('clearSearchBtn').addEventListener('click', () => {
-    searchCompanyPicker?.reset();
     Object.values(searchFields).forEach((input) => { input.value = ''; });
     rememberSearch(null);
     clearSearchResult();
     resetValidation(panels.search);
 });
-// 先让公司下拉处理高亮选项的回车，剩下的回车才提交查询。
+// 查询输入框内回车提交查询。
 panels.search.addEventListener('keydown', (event) => {
     if (event.key !== 'Enter' || event.isComposing || event.defaultPrevented) return;
     if (!Object.values(searchFields).includes(event.target)) return;
@@ -735,7 +742,7 @@ regionTabs.forEach((tab) => {
 /**
  * 需要挂「输入框 + 匹配下拉」的控件（都在本面板内）。
  * 公司 / 车队 / 车型按普通文本框处理，直接填写，不挂下拉；
- * 三个原下拉是封闭字典，其余部件字段允许自由输入。
+ * 所有候选下拉都允许自由输入特别数据（字段上限 50 字）。
  * 车牌号前缀单独处理：候选来自城市库（城市 → 前缀）。
  */
 const PICKER_IDS = [
@@ -744,8 +751,8 @@ const PICKER_IDS = [
     'axle', 'chassis', 'tire', 'suspension', 'step', 'air-conditioner', 'door',
 ];
 
-/** 封闭字典：失焦时若输入不在候选内，回退到上次选中值（没有就清空） */
-const STRICT_PICKER_IDS = ['operation-status', 'fuel-type', 'vehicle-type'];
+/** 曾为封闭字典；现允许候选之外的特别数据，所有候选下拉均可自由输入。 */
+const STRICT_PICKER_IDS = [];
 
 /** 控件 id → 选择器实例，清空表单时统一复位 */
 const pickers = new Map();
@@ -793,7 +800,7 @@ async function initPickers() {
 
     const companies = companyItems(data);
     if (companies.length) {
-        searchCompanyPicker = attachMatchPicker(searchFields.company, { items: companies, pinyin });
+        // 公司候选仅用于车辆录入；查询使用独立的城市/车牌/VIN 条件。
     }
 
     // 燃料类型 → 动力系统字段的联动表，数据里没配就整块跳过

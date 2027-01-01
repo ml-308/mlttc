@@ -75,38 +75,38 @@
 			<hcw-button id="edit-retry-btn" primary flat style="min-width: 6rem;">重试</hcw-button>
 		</div>
 
-		<div hcw-card id="edit-form" class="form-card hidden">
+		<form hcw-card id="edit-form" class="form-card hidden" novalidate>
 			<div class="form-group">
 				<label style="color:green">修改时刻表信息后重新提交</label>
 			</div>
 			<div class="grid-2col">
 				<div class="form-group">
-					<label>城市</label>
+					<label for="city">城市</label>
 					<input hcw-input type="text" id="city" name="city" placeholder="例: 北京市（合营线路多个城市用 / 隔开）" autocomplete="off" required>
 					<p id="citytest" class="lp"></p>
 				</div>
 				<div class="form-group">
-					<label>线路</label>
+					<label for="way">线路</label>
 					<input hcw-input primary type="text" id="way" name="way" placeholder="例: 快速直达专线1路 / 52路" required>
 					<p id="waytest" class="lp"></p>
 				</div>
 				<div class="form-group">
-					<label>起点站</label>
+					<label for="start">起点站</label>
 					<input hcw-input type="text" id="start" name="start" placeholder="主站名称" required>
 					<p id="starttest" class="lp"></p>
 				</div>
 				<div class="form-group">
-					<label>终点站</label>
+					<label for="end">终点站</label>
 					<input hcw-input type="text" id="end" name="end" placeholder="副站名称" required>
 					<p id="endtest" class="lp"></p>
 				</div>
 				<div class="form-group full-width">
-					<label>备注 <span class="optional">(单日/双日/工作日/节假日等)</span></label>
+					<label for="bc">备注 <span class="optional">(单日/双日/工作日/节假日等)</span></label>
 					<input hcw-input type="text" id="bc" name="bc" placeholder="例如：工作日运行，周末除外，若无则留空">
 					<p id="bctest" class="lp"></p>
 				</div>
 				<div class="form-group full-width">
-					<label>主站→副站时刻表[外环] <span style="color:var(--warning); font-size:0.78rem; font-weight:400;">（目前不支持时刻表还原）</span></label>
+					<label for="time1">主站→副站时刻表[外环] <span style="color:var(--warning); font-size:0.78rem; font-weight:400;">（目前不支持时刻表还原）</span></label>
 					<textarea hcw-input type="text" id="time1" name="time1" placeholder="请重新输入时刻表（空格或换行隔开，2500表示未知,2501表示线路撤销）" required></textarea>
 					<p id="time1test" class="lp"></p>
 					<div class="btn-group" id="time1b" style="display:none;">
@@ -114,7 +114,7 @@
 					</div>
 				</div>
 				<div class="form-group full-width">
-					<label>副站→主站时刻表[内环] <span style="color:var(--warning); font-size:0.78rem; font-weight:400;">（目前不支持时刻表还原）</span></label>
+					<label for="time2">副站→主站时刻表[内环] <span style="color:var(--warning); font-size:0.78rem; font-weight:400;">（目前不支持时刻表还原）</span></label>
 					<textarea hcw-input type="text" id="time2" name="time2" placeholder="请重新输入时刻表（空格或换行隔开，2500表示未知，2501表示线路撤销）" required></textarea>
 					<p id="time2test" class="lp"></p>
 					<div class="btn-group" id="time2b" style="display:none;">
@@ -122,16 +122,16 @@
 					</div>
 				</div>
 				<div class="form-group full-width">
-					<label>执行时间</label>
+					<label for="exec-time">执行时间</label>
 					<input hcw-input type="text" id="exec-time" name="exec-time" placeholder="例: 2025.1.1（或25.1.1，默认2025，1000.1.1表示未知）" required>
 					<p id="exec-timetest" class="lp"></p>
 				</div>
 			</div>
 			<div class="btn-group">
-				<hcw-button primary flat style="min-width: 6rem;" id="submitEditBtn">提交修改</hcw-button>
-				<hcw-button style="min-width: 5rem;" id="resetEditBtn">清空表单</hcw-button>
-				<hcw-button flat style="min-width: 6rem;" id="draft-save-btn">保存快照</hcw-button>
-				<hcw-button flat style="min-width: 5rem;" id="draft-restore-btn">还原…</hcw-button>
+				<hcw-button primary flat type="button" style="min-width: 6rem;" id="submitEditBtn">提交修改</hcw-button>
+				<hcw-button type="button" style="min-width: 5rem;" id="resetEditBtn">清空表单</hcw-button>
+				<hcw-button type="button" flat style="min-width: 6rem;" id="draft-save-btn">保存快照</hcw-button>
+				<hcw-button type="button" flat style="min-width: 5rem;" id="draft-restore-btn">还原…</hcw-button>
 			</div>
 			<!-- 草稿条：保存快照 / 还原 按钮在上一行；这里是自动保存开关 + 状态行 -->
 			<div class="draft-bar">
@@ -147,7 +147,7 @@
 				<div id="snap-list"></div>
 			</div>
 			<div id="edit-result" class="result-card hidden"></div>
-		</div>
+		</form>
 	</hcw-article>
 
 	<hcw-body-footer></hcw-body-footer>

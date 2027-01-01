@@ -77,6 +77,27 @@ async function loadDetail() {
         $('vehicle-detail-title').textContent = record.model || '车型未提供';
         $('vehicle-detail-id').textContent = '车辆 ID ' + id;
         renderFields(record);
+        $('vehicle-report-button').addEventListener('click', async () => {
+            const button = $('vehicle-report-button');
+            const reportStatus = $('vehicle-report-status');
+            const content = window.prompt('请描述车辆信息的问题（最多 500 字）：');
+            if (!content?.trim()) return;
+            button.setAttribute('disabled', '');
+            try {
+                const response = await fetch('/api/vehicle-report', {
+                    method: 'POST', credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ id, content: content.trim() }),
+                });
+                const data = await response.json().catch(() => ({}));
+                reportStatus.textContent = response.ok ? '反馈已提交，感谢您的帮助。' : (data.message || data.error || '反馈提交失败');
+            } catch {
+                reportStatus.textContent = '网络错误，反馈未提交。';
+            } finally {
+                reportStatus.hidden = false;
+                button.removeAttribute('disabled');
+            }
+        }, { once: true });
         state.hidden = true;
         content.hidden = false;
     } catch {

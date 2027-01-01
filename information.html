@@ -42,18 +42,19 @@
 		<div class="form-panel">
 			<!-- ── 查询模块 ─────────────────────────────── -->
 			<div hcw-card id="search-form" class="form-card information-card">
-				<p class="card-lead">选择公司可查看其已审核车辆，也可加上关键词缩小范围。填写车辆 ID 时优先精确查找。</p>
+				<p class="card-lead">按城市、车牌/自编号或完整 VIN 查询已审核车辆；填写车辆 ID 时优先精确查找。</p>
 				<div class="grid-2col">
 					<div class="form-group full-width">
-						<label for="search-company">公司 <span class="optional">(可选)</span></label>
-						<input hcw-input type="text" id="search-company" name="searchCompany" maxlength="100"
-							placeholder="选择公司或输入公司名称开头" autocomplete="off">
+						<label for="search-city">城市</label>
+						<input hcw-input type="text" id="search-city" name="searchCity" maxlength="100" placeholder="例如：海口、南京（仅支持已配置运营城市）" autocomplete="off">
 					</div>
 					<div class="form-group full-width">
-						<label for="search-keyword">关键词搜索</label>
-						<input hcw-input type="text" id="search-keyword" name="searchKeyword" maxlength="100"
-							placeholder="车型、车队、自编号、车牌号或完整 VIN" aria-describedby="search-keyword-hint" autocomplete="off">
-						<p id="search-keyword-hint" class="lp">至少 2 个字符。自编号和车牌号按开头匹配，VIN 须完整输入。</p>
+						<label for="search-vehicle">车牌 / 自编号</label>
+						<input hcw-input type="text" id="search-vehicle" name="searchVehicle" maxlength="100" placeholder="输入车牌或自编号（至少 2 个字符）" autocomplete="off">
+					</div>
+					<div class="form-group full-width">
+						<label for="search-vin">VIN（完整）</label>
+						<input hcw-input type="text" id="search-vin" name="searchVin" maxlength="17" placeholder="17 位 VIN" autocomplete="off">
 					</div>
 					<div class="form-group full-width">
 						<label for="search-id">车辆 ID（精确查找）</label>
@@ -317,7 +318,7 @@
 					<label>批量导入车辆信息</label>
 					<p class="lp">
 						支持 .csv / .xlsx（XLSX 取第一个能认出表头的工作表，通常是第一张）。CSV 编码自动识别（UTF-8 / GBK·GB18030 / UTF-16 都可）。
-						表头至少包含：公司、车型、燃料类型、车辆类型、车牌号前缀；其余列可选：自编号、分公司/车队、运营状态、VIN码、出厂编号、车牌地区、车牌号后缀、发动机、电机、电池、变速器、车桥、底盘、轮胎、悬挂、踏步、空调、车门、出厂日期、上线日期、报废日期、备注。
+						按第一行字段名匹配列，列顺序不限；支持“公司/公司名称”“车型/车辆型号”“VIN/车架号”等常见表头别名。必需字段：公司、车型、燃料类型、车辆类型、车牌号前缀；其他列可省略。候选下拉字段可填自定义特别数据（最多 50 字，备注最多 500 字）；VIN、日期和大陆车牌仍按格式校验。
 						每批最多 20 条，文件上限 2 MB。
 					</p>
 					<p class="lp">登录后可上传。整批资料校验通过后进入审核队列，审核通过的车辆资料会在详情页公开。</p>

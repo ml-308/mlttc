@@ -93,43 +93,43 @@
 		</script>
 		<div class="form-panel">
 			<!-- 添加模块 -->
-			<div hcw-card id="add-form" class="form-card hidden">
+			<form hcw-card id="add-form" class="form-card hidden" novalidate>
 				<div class="form-group">
-					<label id="sc" style="color:green">点击查看已写入数据</label>
+					<button type="button" id="sc" style="color:green">查看已写入数据</button>
 				</div>
 				<div class="grid-2col">
 					<div class="form-group" id="sp">
-						<label>城市</label>
+						<label for="city">城市</label>
 						<input hcw-input type="text" id="city" name="city" placeholder="例: 北京市（合营线路多个城市用 / 隔开）" autocomplete="off"
 							required>
 						<p id="citytest" class="lp"></p>
 					</div>
 					<div class="form-group">
-						<label>线路</label>
+						<label for="way">线路</label>
 						<input hcw-input primary type="text" id="way" name="way" placeholder="例: 快速直达专线1路 / 52路"
 							required >
 						<p id="waytest" class="lp"></p>
 					</div>
 					<div class="form-group">
-						<label>起点站</label>
+						<label for="start">起点站</label>
 						<input hcw-input type="text" id="start" name="start" placeholder="主站名称" required
 							>
 						<p id="starttest" class="lp"></p>
 					</div>
 					<div class="form-group">
-						<label>终点站</label>
+						<label for="end">终点站</label>
 						<input hcw-input type="text" id="end" name="end" placeholder="副站名称" required
 							>
 						<p id="endtest" class="lp"></p>
 					</div>
 					<div class="form-group full-width">
-						<label>备注 <span class="optional">(单日/双日/工作日/节假日等)</span></label>
+						<label for="bc">备注 <span class="optional">(单日/双日/工作日/节假日等)</span></label>
 						<input hcw-input type="text" id="bc" name="bc" placeholder="例如：工作日运行，周末除外，若无则留空"
 							>
 						<p id="bctest" class="lp"></p>
 					</div>
 					<div class="form-group full-width">
-						<label>主站→副站时刻表[外环]</label>
+						<label for="time1">主站→副站时刻表[外环]</label>
 						<textarea hcw-input type="text" id="time1" name="time1" placeholder="例: 0600 0630 0700（空格或换行隔开，2500表示未知,2501表示线路撤销）" required
 							></textarea>
 						<p id="time1test" class="lp"></p>
@@ -141,7 +141,7 @@
 						</div>
 					</div>
 					<div class="form-group full-width">
-						<label>副站→主站时刻表[内环]</label>
+						<label for="time2">副站→主站时刻表[内环]</label>
 						<textarea hcw-input type="text" id="time2" name="time2" placeholder="例: 0620 0650 0730 （空格或换行隔开，2500表示未知，2501表示线路撤销）" required
 							></textarea>
 						<p id="time2test" class="lp"></p>
@@ -153,18 +153,18 @@
 						</div>
 					</div>
 					<div class="form-group full-width">
-						<label>执行时间</label>
+						<label for="exec-time">执行时间</label>
 						<input hcw-input type="text" id="exec-time" name="exec-time" placeholder="例: 2025.1.1（或25.1.1，默认2025，1000.1.1表示未知）"
 							required >
 						<p id="exec-timetest" class="lp"></p>
 					</div>
 				</div>
 				<div class="btn-group">
-					<hcw-button primary flat style="min-width: 6rem;" id="submitAddBtn"
+					<hcw-button primary flat type="button" style="min-width: 6rem;" id="submitAddBtn"
 						>添加上传</hcw-button>
-					<hcw-button flat id="draft-save-btn">保存快照</hcw-button>
-					<hcw-button flat id="draft-restore-btn">还原…</hcw-button>
-					<hcw-button style="min-width: 5rem;" id="resetAddBtn" >清空表单</hcw-button>
+					<hcw-button type="button" flat id="draft-save-btn">保存快照</hcw-button>
+					<hcw-button type="button" flat id="draft-restore-btn">还原…</hcw-button>
+					<hcw-button type="button" style="min-width: 5rem;" id="resetAddBtn" >清空表单</hcw-button>
 				</div>
 				<!-- 草稿条：开关与状态行由 /src/pages/timetables.js 的 draft-autosave / draft-status 驱动 -->
 				<div class="draft-bar">
@@ -180,25 +180,25 @@
 					<div id="snap-list"></div>
 				</div>
 				<div id="add-result" class="result-card hidden"></div>
-			</div>
+			</form>
 
 			<!-- 查询模块 -->
 			<div hcw-card id="search-form" class="form-card hidden">
 				<div class="grid-2col">
 					<div class="form-group full-width">
-						<label>城市 <span class="optional">(可选，用于限定搜索范围)</span></label>
+						<label for="city-picker-input">城市 <span class="optional">(可选，用于限定搜索范围)</span></label>
 						<!-- 城市选择框（输入框 / 箭头 / 下拉 / 提示行）由 /lib/data/city-picker.mjs 生成 -->
 						<div id="city-picker"></div>
 					</div>
 
 					<div class="form-group full-width">
-						<label>关键词搜索 <span class="optional">(线路名称 / 站点)</span></label>
+						<label for="search-keyword">关键词搜索 <span class="optional">(线路名称 / 站点)</span></label>
 						<input hcw-input type="text" id="search-keyword" placeholder="输入线路名称，如：52路" >
 						<p id="search-keywordtest" class="lp"></p>
 					</div>
 					
 					<div class="form-group full-width">
-						<label>时刻表ID (精确查找)</label>
+						<label for="search-id">时刻表ID (精确查找)</label>
 						<input hcw-input type="text" id="search-id" placeholder="输入12位ID直接精确查找">
 					</div>
 				</div>
@@ -209,7 +209,7 @@
 				<!-- 搜索结果区域 -->
 				<div id="search-result" class="result-area hidden">
 					<div class="result-header">
-						<span id="result-count">共 0 条结果</span>
+						<span id="result-count" role="status" aria-live="polite">共 0 条结果</span>
 					</div>
 					<div id="result-list" class="result-list"></div>
 				</div>
