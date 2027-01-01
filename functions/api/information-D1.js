@@ -195,6 +195,12 @@ async function updateOwnVehicle(request, env, actor, body) {
             env.mlttcd.prepare('UPDATE VEHICLE SET PASS = -1, PASSER = ?, PASSTIME = ? WHERE ID = ? AND WRITER = ? AND PASS <> 1').bind(actor.id, now, id, actor.id),
             env.mlttcd.prepare(`UPDATE VEHICLE SET ${sets.join(', ')} WHERE ID = ? AND WRITER = ? AND PASS = -1`)
                 .bind(...VEHICLE_FIELDS.map((field) => record[field]), hash, now, id, actor.id),
+            env.mlttcd.prepare(
+                `UPDATE VEHICLE_REPORT SET WORKFLOW_STATUS = 'author-resubmitted'
+                 WHERE VEHICLE_ID = ? AND STATUS = 'open' AND WORKFLOW_STATUS = 'author-action'
+                   AND EXISTS (SELECT 1 FROM VEHICLE v WHERE v.ID = VEHICLE_REPORT.VEHICLE_ID
+                               AND v.WRITER = ? AND v.PASS = 0 AND v.WRITETIME = ?)`
+            ).bind(id, actor.id, now),
         ];
         const results = await env.mlttcd.batch(statements);
         const result = results[1];
@@ -256,7 +262,12 @@ async function route(request, env) {
         let reports = [];
         try {
             const result = await env.mlttcd.prepare(
-                'SELECT ID AS id, VEHICLE_ID AS vehicleId, CONTENT AS content, STATUS AS status, RESOLUTION AS resolution, WRITETIME AS writeTime, RESOLVEDTIME AS resolvedTime, RESOLVENOTE AS resolveNote FROM VEHICLE_REPORT WHERE USER_ID = ? ORDER BY WRITETIME DESC LIMIT 100'
+                `SELECT r.ID AS id, r.VEHICLE_ID AS vehicleId, r.CONTENT AS content, r.STATUS AS status,
+                 r.RESOLUTION AS resolution, r.WORKFLOW_STATUS AS workflowStatus,
+                 r.WRITETIME AS writeTime, r.RESOLVEDTIME AS resolvedTime, r.RESOLVENOTE AS resolveNote
+             FROM VEHICLE_REPORT r
+             WHERE EXISTS (SELECT 1 FROM VEHICLE v WHERE v.ID = r.VEHICLE_ID AND v.WRITER = ?)
+             ORDER BY r.WRITETIME DESC, r.ID DESC LIMIT 100`
             ).bind(actor.id).all();
             reports = result.results ?? [];
         } catch {

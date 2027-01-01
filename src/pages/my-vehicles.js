@@ -83,18 +83,29 @@ function card(item, index) {
     for (const report of relatedReports) {
       const reportItem = document.createElement('div');
       reportItem.className = 'vehicle-owner-feedback-item';
-      const reportStatus = makeText('span', 'vehicle-owner-feedback-status', report.status === 'resolved' ? '已处理' : '待处理');
-      reportStatus.dataset.status = report.status === 'resolved' ? 'resolved' : 'open';
+      const workflowLabels = {
+        'pending-review': '待管理员初审',
+        'author-action': '待你修改',
+        'author-resubmitted': '已提交，待管理员复核',
+        completed: '问题已修正并上线',
+        dismissed: '反馈未采纳',
+      };
+      const workflowStatus = workflowLabels[report.workflowStatus] || (report.status === 'resolved' ? '已处理' : '待处理');
+      const reportStatus = makeText('span', 'vehicle-owner-feedback-status', workflowStatus);
+      reportStatus.dataset.status = report.workflowStatus || (report.status === 'resolved' ? 'resolved' : 'open');
       reportItem.append(
         reportStatus,
         makeText('p', '', report.content || ''),
         makeText('small', '', report.writeTime || '')
       );
-      if (report.status === 'resolved' && ['verified', 'not-actionable'].includes(report.resolution)) {
-        const decision = report.resolution === 'verified' ? '反馈已核实' : '反馈未采纳';
+      if (report.workflowStatus === 'author-action') {
+        reportItem.append(makeText('p', 'vehicle-report-result-hint', '请修改此车辆并重新提交审核；反馈仍待管理员复核。'));
+      } else if (report.workflowStatus === 'author-resubmitted') {
+        reportItem.append(makeText('p', 'vehicle-report-result-hint', '车辆修改已提交，等待管理员复核后才会重新上线。'));
+      } else if (['completed', 'dismissed'].includes(report.workflowStatus)) {
+        const decision = report.workflowStatus === 'completed' ? '问题已修正并上线' : '反馈未采纳';
         reportItem.append(makeText('strong', 'vehicle-report-result', `管理员审核结果：${decision}`));
         if (report.resolveNote) reportItem.append(makeText('p', 'vehicle-report-result-note', `管理员说明：${report.resolveNote}`));
-        reportItem.append(makeText('small', 'vehicle-report-result-hint', '审核反馈不会自动修改车辆资料。'));
       }
       feedback.append(reportItem);
     }
@@ -238,7 +249,15 @@ function renderReports() {
   for (const report of reportItems) {
     const article = document.createElement('article');
     article.className = 'vehicle-report-item';
-    const heading = makeText('strong', '', `车辆 ID ${report.vehicleId || '—'} · ${report.status === 'resolved' ? '已处理' : '待处理'}`);
+    const reportLabels = {
+      'pending-review': '待管理员初审',
+      'author-action': '待你修改',
+      'author-resubmitted': '已提交，待管理员复核',
+      completed: '问题已修正并上线',
+      dismissed: '反馈未采纳',
+    };
+    const reportState = reportLabels[report.workflowStatus] || (report.status === 'resolved' ? '已处理' : '待处理');
+    const heading = makeText('strong', '', `车辆 ID ${report.vehicleId || '—'} · ${reportState}`);
     const content = makeText('p', '', report.content || '');
     const date = makeText('small', '', report.writeTime || '');
     article.append(heading, content, date);

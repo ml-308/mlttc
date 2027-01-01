@@ -147,7 +147,7 @@ export async function onRequestPost({ request, env }) {
 }
 
 // ────────────────────────────────────────────────────────────────
-// GET /api/report?mine=1 —— 作者自查被「返还写入者」的错误报告
+// GET /api/report?mine=1 —— 时刻表作者查询待修改/待复核的关联反馈
 // 契约、出参与降级策略见文件头「GET ?mine=1」一节
 // ────────────────────────────────────────────────────────────────
 export async function onRequestGet({ request, env }) {
@@ -187,15 +187,15 @@ export async function onRequestGet({ request, env }) {
     const email = payload.email;
 
     try {
-      // 只返回 RESOLUTION = 'returned'（作者尚未处理）的报告；
-      // LEFT JOIN 时刻表是为了把 CITY/WAY/START/END 一并发给前端做标题
-      // （时刻表已被删除时这些列为 null，报告本身仍要能显示）
+      // 作者身份由登录邮箱与 TIMETABLE.WRITER 匹配；不能按报告提交者 EMAIL 过滤。
+      // 报告提交者收件箱由 /api/my-report-results 独立负责。
       const { results } = await env.mlttcd.prepare(
         `SELECT r.ID, r.TID, r.CONTENT, r.WRITETIME, r.RESOLUTION, r.RESOLVENOTE,
                 t.CITY, t.WAY, t.START, t.END
          FROM TIMETABLE_REPORT r
          LEFT JOIN TIMETABLE t ON t.ID = r.TID
-         WHERE r.EMAIL = ?1 AND r.RESOLUTION = 'returned'
+         WHERE lower(t.WRITER) = lower(?1) AND r.STATUS = 'open'
+           AND r.RESOLUTION IN ('returned', 'author-resubmitted')
          ORDER BY r.WRITETIME DESC
          LIMIT 100`
       ).bind(email).all();

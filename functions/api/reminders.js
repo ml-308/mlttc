@@ -24,9 +24,10 @@ export async function onRequestGet({ request, env }) {
               r.RESOLVENOTE AS resolveNote, r.RESOLUTION AS resolution, r.RESOLVEDTIME AS resolvedTime,
               t.CITY AS city, t.WAY AS way, t.START AS start, t."END" AS end
        FROM TIMETABLE_REPORT r
-       LEFT JOIN TIMETABLE t ON t.ID = r.TID
-       WHERE lower(r.EMAIL) = ? AND r.RESOLUTION = 'returned'
-       ORDER BY coalesce(r.RESOLVEDTIME, r.WRITETIME) DESC, r.ID DESC LIMIT 100`
+       INNER JOIN TIMETABLE t ON t.ID = r.TID
+       WHERE lower(t.WRITER) = ? AND r.STATUS = 'open'
+         AND r.RESOLUTION IN ('returned', 'author-resubmitted')
+       ORDER BY r.WRITETIME DESC, r.ID DESC LIMIT 100`
     ).bind(email).all();
     for (const row of results) reminders.push({ type: 'timetable', ...row });
   } catch (error) {
@@ -37,12 +38,14 @@ export async function onRequestGet({ request, env }) {
   try {
     const { results = [] } = await env.mlttcd.prepare(
       `SELECT r.ID AS id, r.VEHICLE_ID AS vehicleId, r.CONTENT AS content, r.WRITETIME AS writeTime,
-              r.STATUS AS status, r.RESOLUTION AS resolution, r.RESOLVEDTIME AS resolvedTime,
-              r.RESOLVENOTE AS resolveNote, v.CITY AS city, v.COMPANY AS company, v.MODEL AS model
+              r.STATUS AS status, r.RESOLUTION AS resolution, r.WORKFLOW_STATUS AS workflowStatus,
+              r.RESOLVEDTIME AS resolvedTime, r.RESOLVENOTE AS resolveNote,
+              v.CITY AS city, v.COMPANY AS company, v.MODEL AS model
        FROM VEHICLE_REPORT r
-       LEFT JOIN VEHICLE v ON v.ID = r.VEHICLE_ID
-       WHERE r.USER_ID = ? AND r.STATUS = 'open'
-       ORDER BY coalesce(r.RESOLVEDTIME, r.WRITETIME) DESC, r.ID DESC LIMIT 100`
+       INNER JOIN VEHICLE v ON v.ID = r.VEHICLE_ID
+       WHERE v.WRITER = ? AND r.STATUS = 'open'
+         AND r.WORKFLOW_STATUS IN ('author-action', 'author-resubmitted')
+       ORDER BY r.WRITETIME DESC, r.ID DESC LIMIT 100`
     ).bind(userId).all();
     for (const row of results) reminders.push({ type: 'vehicle', ...row });
   } catch (error) {

@@ -356,19 +356,24 @@ document.addEventListener('DOMContentLoaded', () => {
       li.appendChild(statusRow);
     }
 
-    // 「去修改」：与卡片上「修改时刻表」按钮同一跳转目标（按 TID 打开修改页）
-    const action = document.createElement('hcw-button');
-    action.className = 'my-report-item-action';
-    action.setAttribute('flat', '');
-    action.textContent = '去修改';
-    action.addEventListener('click', (e) => {
-      e.stopPropagation();
-      window.location.href = `/timetable-result.html?id=${encodeURIComponent(entry.tid)}`;
-    });
-    const actionBar = document.createElement('div');
-    actionBar.className = 'my-report-item-actions';
-    actionBar.appendChild(action);
-    li.appendChild(actionBar);
+    if (entry.kind === 'report' && entry.report.RESOLUTION === 'author-resubmitted') {
+      li.appendChild(makeTextEl('div', 'my-report-item-row my-report-item-row--note',
+        '已重新提交，等待管理员复核；通过前不会重新上线。'));
+    } else {
+      // 「去修改」：按 TID 打开时刻表修改页
+      const action = document.createElement('hcw-button');
+      action.className = 'my-report-item-action';
+      action.setAttribute('flat', '');
+      action.textContent = '去修改';
+      action.addEventListener('click', (e) => {
+        e.stopPropagation();
+        window.location.href = `/timetable-result.html?id=${encodeURIComponent(entry.tid)}`;
+      });
+      const actionBar = document.createElement('div');
+      actionBar.className = 'my-report-item-actions';
+      actionBar.appendChild(action);
+      li.appendChild(actionBar);
+    }
 
     return li;
   }
@@ -392,11 +397,15 @@ document.addEventListener('DOMContentLoaded', () => {
     const reportCount = entries.filter((e) => e.kind === 'report').length;
     const rejectCount = entries.filter((e) => e.kind === 'rejected').length;
     let title;
-    if (reportCount > 0 && rejectCount > 0) {
+    const waitingReviewCount = entries.filter((entry) => entry.kind === 'report' && entry.report.RESOLUTION === 'author-resubmitted').length;
+    const actionCount = entries.length - waitingReviewCount;
+    if (waitingReviewCount && !actionCount) {
+      title = `${waitingReviewCount} 条时刻表已重新提交，等待管理员复核`;
+    } else if (reportCount > 0 && rejectCount > 0) {
       title = `有 ${entries.length} 条时刻表需要修正后重新提交`
         + `（${reportCount} 条因错误报告返还，${rejectCount} 条被驳回）`;
     } else if (reportCount > 0) {
-      title = `有 ${reportCount} 条时刻表因错误报告被返还，请修正后重新提交`;
+      title = `有 ${actionCount} 条时刻表因错误报告返还/待复核`;
     } else {
       title = `有 ${rejectCount} 条时刻表被管理员驳回，请修正后重新提交`;
     }

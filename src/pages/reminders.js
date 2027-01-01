@@ -21,13 +21,14 @@ function render(item) {
     ? [item.city, item.way, item.start, item.end].filter(Boolean).join(' · ') || `时刻表 ${item.timetableId}`
     : [item.city, item.company, item.model].filter(Boolean).join(' · ') || `车辆 ${item.vehicleId}`;
   card.append(text('h2', 'reminder-title', heading));
-  const reviewed = item.resolution === 'verified' || item.resolution === 'not-actionable';
-  const resultLabel = item.resolution === 'verified' ? '反馈已核实' : item.resolution === 'not-actionable' ? '反馈未采纳' : '';
   const kind = item.type === 'timetable' ? '时刻表反馈' : '车辆信息反馈';
-  card.append(text('p', 'reminder-kind', reviewed ? `${kind} · 管理员审核结果：${resultLabel}` : item.type === 'timetable' ? `${kind} · 管理员退回` : `${kind} · 待处理`));
+  const authorWaiting = item.type === 'timetable'
+    ? item.resolution === 'author-resubmitted'
+    : item.workflowStatus === 'author-resubmitted';
+  card.append(text('p', 'reminder-kind', authorWaiting ? `${kind} · 已提交，待管理员复核` : `${kind} · 待你修改`));
   card.append(text('p', 'reminder-content', item.content || '（无反馈内容）'));
   if (item.resolveNote) card.append(text('p', 'reminder-note', `管理员说明：${item.resolveNote}`));
-  if (reviewed) card.append(text('p', 'reminder-result-hint', '审核反馈不会自动修改车辆或时刻表资料；如需修正，请按对应资料编辑与审核流程处理。'));
+  if (authorWaiting) card.append(text('p', 'reminder-result-hint', '已重新提交，等待管理员复核；通过前资料不会重新上线。'));
   card.append(text('time', 'reminder-time', item.writeTime || ''));
   const link = document.createElement('a');
   link.className = 'reminder-link';
@@ -45,13 +46,17 @@ function renderResult(item, type) {
   const title = type === 'timetable'
     ? [item.city, item.way].filter(Boolean).join(' · ') || `时刻表 ${item.timetableId}`
     : [item.city, item.company, item.model].filter(Boolean).join(' · ') || `车辆 ${item.vehicleId}`;
-  const decision = item.resolution === 'verified' ? '反馈已核实' : '反馈未采纳';
+  const decision = type === 'timetable'
+    ? (item.resolution === 'corrected' ? '问题已修正并上线' : '反馈未采纳')
+    : (item.workflowStatus === 'completed' ? '问题已修正并上线' : '反馈未采纳');
   card.append(text('h2', 'reminder-title', title));
   card.append(text('p', 'reminder-kind', `${type === 'timetable' ? '时刻表' : '车辆'}反馈 · 管理员审核结果：${decision}`));
   card.append(text('p', 'reminder-content', item.content || '（无反馈内容）'));
   card.append(text('p', 'reminder-note', `管理员说明：${item.resolveNote || '未提供说明'}`));
   card.append(text('time', 'reminder-time', item.resolvedTime || ''));
-  card.append(text('p', 'reminder-result-hint', '此审核结论只处理反馈，不代表资料已被修改。资料修正仍需走对应编辑与审核流程。'));
+  card.append(text('p', 'reminder-result-hint', decision === '问题已修正并上线'
+    ? '管理员已复核作者提交的修正并恢复上线。'
+    : '该反馈未采纳，相关资料未因这条反馈而修改。'));
   const link = document.createElement('a');
   link.className = 'reminder-link';
   link.href = type === 'timetable'

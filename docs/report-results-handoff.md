@@ -1,27 +1,33 @@
-# 主站：反馈审核结果收件箱部署交接
+# 主站：车辆与时刻表错误反馈闭环部署交接
 
-## 已实现
+## 主站实现
 
-- `GET /api/my-report-results`：主站 `requireUser()` 登录验证；时刻表结果按 JWT `email` 过滤，车辆结果按 JWT `userId` 过滤。未接受客户端传入身份，响应由统一 JSON helper 设置 `Cache-Control: no-store`。
-- 两类查询只返回已解决且 `RESOLUTION` 为 `verified` / `not-actionable` 的反馈，并使用 `(RESOLVEDTIME, ID)` 降序稳定游标，默认 20 条、最大 100 条。相关时刻表/车辆用 `LEFT JOIN`，不会因关联记录被删除而丢掉反馈。
-- 提醒页新增「管理员审核结果」区，显示审核结论、管理员说明及资料仍须独立编辑/审核的提示；车辆反馈详情也显示在「我的车辆」对应卡片。文本通过 `textContent` 输出。
-- 原待处理提醒仍保留。反馈单条审核不会在主站修改车辆或时刻表记录。
+- `GET /api/report?mine=1`：身份来自已验证 Cookie/JWT 邮箱，按 `TIMETABLE.WRITER` 查作者自己的 open 报告，包含 `returned`（待修改）与 `author-resubmitted`（待管理员复核）。不使用请求传入的身份字段。
+- `GET /api/information-D1?scope=mine`：车辆报告按认证用户的车辆作者关系查询，返回 `workflowStatus`、`resolution`、`resolveNote`、`resolvedTime`；作者自己的 `author-action` / `author-resubmitted` 提醒显示在车辆详情。
+- 作者修改时刻表：时刻表更新与报告从 `returned` 到 `author-resubmitted` 在同一 D1 batch 执行；反馈保持 `STATUS='open'`，只由管理端复核关闭。
+- 作者修改车辆：保留本人 owner 校验、唯一性检查和 `PASS=0`；在同一 D1 batch 将作者车辆的 `author-action` 报告改为 `author-resubmitted`，反馈保持 open。
+- `GET /api/my-report-results`：只返回已完成结果，时刻表 `RESOLUTION IN ('corrected','not-actionable')`；车辆 `WORKFLOW_STATUS IN ('completed','dismissed')`。报告人范围分别取认证 JWT email 和 userId，不使用 query/body 身份。结果按 `(RESOLVEDTIME, ID)` 稳定分页，默认 20、最大 100。关联资料用 LEFT JOIN，报告不会因资料删除而丢失。
+- 页面反馈与管理员说明都按纯文本展示。报告人收件箱与资料作者提醒分开，避免混淆提交人和作者。
 
-## D1 部署前必须完成
+## Pages D1 `mlttcd` 部署
 
-以上表均使用 Pages `mlttcd` binding 指向的 D1。
+必须先核对目标数据库：
 
-1. 对照 `PRAGMA table_info(TIMETABLE_REPORT);` 确认含 `STATUS`, `RESOLVEDBY`, `RESOLVEDTIME`, `RESOLUTION`, `RESOLVENOTE`。按需执行 `functions/TIMETABLE_REPORT.sql` 中适合现状的建表/补列段。
-2. 确认 `VEHICLE_REPORT` 已有 `STATUS`, `RESOLVEDBY`, `RESOLVEDTIME`, `RESOLVENOTE`。未建表时执行 `migrations/information/0002_vehicle_report.sql`。
-3. 执行 `migrations/information/0004_vehicle_report_resolution.sql`，为车辆反馈增加 `RESOLUTION`（允许值由 CHECK 限制为 `verified` / `not-actionable`）。先用 `PRAGMA table_info(VEHICLE_REPORT);` 核对；该 ALTER 是一次性迁移，不要对已有列重复执行。
-4. 管理站必须已部署逐条审核 API，使车辆结果写入 `RESOLUTION`，并在解决时写 `STATUS='resolved'`, `RESOLVEDTIME`, `RESOLVENOTE`。管理站目前报告的审核约定为以上字段。
+```sql
+PRAGMA table_info(TIMETABLE_REPORT);
+PRAGMA table_info(VEHICLE_REPORT);
+```
 
-## 验收建议
+1. `TIMETABLE_REPORT` 应有 `STATUS`, `RESOLVEDBY`, `RESOLVEDTIME`, `RESOLUTION`, `RESOLVENOTE`。按现状选择执行 `functions/TIMETABLE_REPORT.sql` 中建表或补列段。
+2. `VEHICLE_REPORT` 应先按需执行 `migrations/information/0002_vehicle_report.sql` 与 `0004_vehicle_report_resolution.sql`。
+3. 再执行新增的一次性迁移 `migrations/information/0005_vehicle_report_workflow.sql`：新增 `WORKFLOW_STATUS`，旧记录默认进入 `pending-review`，并建立 owner/workflow 查询索引。执行前先通过 PRAGMA 确认该列不存在，避免重复 ALTER。
+4. 管理站须同步部署交接契约中描述的状态机：车辆 `pending-review → author-action → author-resubmitted → completed` 或 `pending-review → dismissed`；时刻表 `open/returned → open/author-resubmitted → resolved/corrected` 或 `open → resolved/not-actionable`。管理端审核需原子条件更新并检查 changes。
 
-- 未登录请求收件箱应为 401；用户 A 登录时，响应不包含用户 B 的反馈。
-- 用两种决策各审核一条时刻表和车辆反馈，确认主站结果文字/说明一致；任意 HTML 反馈或说明只作为文本显示。
-- 删除被关联资料后，结果仍能显示反馈并显示无资料摘要。
-- 调整 limit、翻页并检查相同 `RESOLVEDTIME` 下以 ID 稳定续页；响应含 `Cache-Control: no-store`。
-- 验证只更新反馈表，没有更新 `VEHICLE` 或 `TIMETABLE`。
+## 验收要点
 
-管理站超过处理时间 3 天清理已处理报告，因此结果展示窗口受管理站现有清理行为限制。该清理由管理站列表请求触发，并非精确时刻的后台任务。
+- 报告人 A 的完成结果仅 A 可见；作者 B 的待处理反馈仅在 B 的主页显示。
+- 时刻表作者修改后报告仍 open/author-resubmitted，资料仍待审核；管理端通过后才 resolved/corrected。
+- 车辆核实后下架待审核；作者更新后报告仍 open/author-resubmitted；管理端通过后车辆才 PASS=1 且报告 completed。
+- 不采纳不会改变资料状态，完成结果只返回给原反馈人。
+- 检查未登录 401、分页游标拒绝非法值、响应 no-store，以及 HTML 报告/说明按文本渲染。
+- 管理端清理只删 resolved 且完成满 3 天的反馈；Pages 请求触发的清理不是精确 Cron。要保证定时清理需另配 Cron Worker/Trigger。

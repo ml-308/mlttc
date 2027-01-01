@@ -8,7 +8,8 @@ function cursorFrom(raw) {
   if (!raw) return null;
   try {
     const value = JSON.parse(raw);
-    if (!value || typeof value.time !== 'string' || value.time.length > 40
+    if (!value || typeof value.time !== 'string' || value.time.length < 10 || value.time.length > 40
+        || !Number.isFinite(Date.parse(value.time))
         || !Number.isSafeInteger(value.id) || value.id <= 0) return false;
     return value;
   } catch {
@@ -67,7 +68,7 @@ export async function onRequestGet({ request, env }) {
        FROM TIMETABLE_REPORT r
        LEFT JOIN TIMETABLE t ON t.ID = r.TID
        WHERE lower(r.EMAIL) = lower(?1) AND r.STATUS = 'resolved'
-         AND r.RESOLUTION IN ('verified', 'not-actionable') ${timetableCondition}
+         AND r.RESOLUTION IN ('corrected', 'not-actionable') ${timetableCondition}
        ORDER BY r.RESOLVEDTIME DESC, r.ID DESC LIMIT ${timetableLimitParam}`
     ).bind(...timetableBind).all();
     timetableReports = results.slice(0, limit);
@@ -81,12 +82,13 @@ export async function onRequestGet({ request, env }) {
   try {
     const { results = [] } = await env.mlttcd.prepare(
       `SELECT r.ID AS id, r.VEHICLE_ID AS vehicleId, r.CONTENT AS content, r.WRITETIME AS writeTime,
-              r.RESOLUTION AS resolution, r.RESOLVENOTE AS resolveNote, r.RESOLVEDTIME AS resolvedTime,
+              r.RESOLUTION AS resolution, r.WORKFLOW_STATUS AS workflowStatus,
+              r.RESOLVENOTE AS resolveNote, r.RESOLVEDTIME AS resolvedTime,
               v.CITY AS city, v.COMPANY AS company, v.MODEL AS model
        FROM VEHICLE_REPORT r
        LEFT JOIN VEHICLE v ON v.ID = r.VEHICLE_ID
        WHERE r.USER_ID = ?1 AND r.STATUS = 'resolved'
-         AND r.RESOLUTION IN ('verified', 'not-actionable') ${vehicleCondition}
+         AND r.WORKFLOW_STATUS IN ('completed', 'dismissed') ${vehicleCondition}
        ORDER BY r.RESOLVEDTIME DESC, r.ID DESC LIMIT ${vehicleLimitParam}`
     ).bind(...vehicleBind).all();
     vehicleReports = results.slice(0, limit);

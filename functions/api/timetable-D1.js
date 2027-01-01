@@ -136,9 +136,19 @@ export async function onRequestPost({ request, env }) {
 
         try {
             // 使用条件 UPDATE + 作者验证，一次查询代替 SELECT + UPDATE 两次
-            const result = await env.mlttcd.prepare(
-                `UPDATE TIMETABLE SET ${sets.join(', ')} WHERE ID = ? AND WRITER = ?`
-            ).bind(...params).run();
+            const results = await env.mlttcd.batch([
+                env.mlttcd.prepare(
+                    `UPDATE TIMETABLE SET ${sets.join(', ')} WHERE ID = ? AND WRITER = ?`
+                ).bind(...params),
+                env.mlttcd.prepare(
+                    `UPDATE TIMETABLE_REPORT
+                     SET RESOLUTION = 'author-resubmitted', RESOLVEDTIME = NULL, RESOLVEDBY = NULL
+                     WHERE TID = ? AND STATUS = 'open' AND RESOLUTION = 'returned'
+                       AND EXISTS (SELECT 1 FROM TIMETABLE WHERE ID = ? AND WRITER = ?
+                                   AND PASS = 0 AND WRITETIME = ?)`
+                ).bind(id, id, writer.trim(), writetime.trim()),
+            ]);
+            const result = results[0];
 
             // D1 的 result.meta.changes > 0 表示有行被更新
             if (!result.meta || result.meta.changes === 0) {
@@ -153,31 +163,7 @@ export async function onRequestPost({ request, env }) {
                 return json({ error: '无权修改此记录' }, 403);
             }
 
-            // ─── 作者改表后自动销单（错误报告）──────────────────
-            // 触发条件：本条时刻表下存在被管理员「返还写入者」的错误报告
-            //           （TIMETABLE_REPORT.RESOLUTION = 'returned'）。
-            //           作者改表即视为已重新提交，这些报告随之置为：
-            //             RESOLUTION   = 'author-resubmitted'（作者改表自动销单）
-            //             STATUS       = 'resolved'
-            //             RESOLVEDTIME = 当前 ISO 时间（写法同 WRITETIME）
-            //             RESOLVEDBY   = NULL（作者自己处理，不是管理员处置）
-            // 'restored'（管理员恢复上线）已终结，不在此处覆盖。
-            // ⚠️ 必须独立 try/catch：用户还没执行新版 functions/TIMETABLE_REPORT.sql 时，
-            //    该表不存在或没有 RESOLUTION/STATUS/RESOLVED* 列，UPDATE 会抛错 ——
-            //    这种情况下**不能让「更新时刻表」失败**，改表功能必须照旧可用，
-            //    因此这里失败只打一条 console.warn，继续正常返回 200。
-            try {
-                await env.mlttcd.prepare(
-                    `UPDATE TIMETABLE_REPORT
-                     SET RESOLUTION = 'author-resubmitted',
-                         STATUS = 'resolved',
-                         RESOLVEDTIME = ?1,
-                         RESOLVEDBY = NULL
-                     WHERE TID = ?2 AND RESOLUTION = 'returned'`
-                ).bind(new Date().toISOString(), id).run();
-            } catch (reportErr) {
-                console.warn('自动销单失败（TIMETABLE_REPORT 可能尚未创建或缺列）:', reportErr);
-            }
+            // 时刻表与关联报告在同一 D1 batch 中更新；报告保持 open，等管理员复核。
 
             // 修改也可能换城市（CITY 在可更新字段里），所以统计要跟着重算；
             // 不 await：统计失败不该让已经成功的修改报错（fail-open）。
