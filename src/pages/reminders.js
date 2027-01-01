@@ -23,8 +23,8 @@ function render(item) {
   link.className = 'reminder-link';
   link.href = item.type === 'timetable'
     ? `/timetable-detail.html?id=${encodeURIComponent(item.timetableId)}&from=mine`
-    : `/information-detail.html?id=${encodeURIComponent(item.vehicleId)}`;
-  link.textContent = item.type === 'timetable' ? '查看时刻表详情 →' : '查看车辆详情 →';
+    : `/my-vehicles.html`;
+  link.textContent = item.type === 'timetable' ? '查看时刻表详情 →' : '查看我的车辆 →';
   card.append(link);
   return card;
 }
